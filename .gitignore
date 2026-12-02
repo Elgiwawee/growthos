@@ -1,0 +1,54 @@
+# Dependencies
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+coverage/
+htmlcov/
+.coverage*
+*.egg-info/
+
+# Builds
+dist/
+build/
+apps/landing/dist/
+apps/web/dist/
+storybook-static/
+*.tsbuildinfo
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+secrets/
+
+# Local data
+*.sqlite3
+*.db
+.pgdata/
+pg-embed/
+postgres-data/
+
+# Test artefacts
+test-results/
+playwright-report/
+blob-report/
+screenshots/local/
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log
+
+# Internal inspection artefacts (never committed)
+_inspect/

@@ -1,0 +1,47 @@
+{
+  "name": "growthos",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GrowthOS AI — autonomous intelligence and execution platform for business growth. Phase 1 foundation prototype.",
+  "engines": {
+    "node": ">=20.11.0",
+    "npm": ">=10.0.0"
+  },
+  "workspaces": [
+    "apps/landing",
+    "apps/web",
+    "packages/ui"
+  ],
+  "scripts": {
+    "setup": "node tools/setup.mjs",
+    "dev": "concurrently -n api,web,landing -c cyan,green,magenta \"npm:dev:api\" \"npm:dev:web\" \"npm:dev:landing\"",
+    "dev:api": "node tools/py.mjs --cwd apps/api manage.py runserver 0.0.0.0:8000",
+    "dev:web": "npm run dev -w @growthos/web",
+    "dev:landing": "npm run dev -w @growthos/landing",
+    "build": "npm run build -w @growthos/landing && npm run build -w @growthos/web",
+    "lint": "npm run lint -w @growthos/landing && npm run lint -w @growthos/web && node tools/py.mjs -m ruff check apps/api",
+    "format": "prettier --write \"**/*.{ts,tsx,css,json,md,yml,yaml}\" && node tools/py.mjs -m ruff format apps/api",
+    "format:check": "prettier --check \"**/*.{ts,tsx,css,json,md,yml,yaml}\" && node tools/py.mjs -m ruff format --check apps/api",
+    "typecheck": "npm run typecheck -w @growthos/landing && npm run typecheck -w @growthos/web && npm run typecheck:py",
+    "typecheck:py": "node tools/py.mjs --cwd apps/api -m mypy .",
+    "test": "npm run test:js && npm run test:py",
+    "test:js": "npm run test -w @growthos/landing",
+    "test:py": "node tools/py.mjs --cwd apps/api -m pytest -q",
+    "test:postgres": "node tools/py.mjs tools/postgres_tests.py",
+    "test:isolation": "node tools/py.mjs tools/postgres_tests.py tests/test_isolation.py",
+    "test:policy": "node tools/py.mjs --cwd apps/api -m pytest modules/governance/tests -q",
+    "test:contract": "node tools/py.mjs --cwd apps/api -m pytest tests/test_platform.py -q",
+    "openapi": "node tools/py.mjs --cwd apps/api manage.py spectacular --file ../../packages/api-contract/openapi.yaml --validate",
+    "migrate": "node tools/py.mjs --cwd apps/api manage.py migrate",
+    "makemigrations": "node tools/py.mjs --cwd apps/api manage.py makemigrations",
+    "boundaries": "node tools/py.mjs tools/check_boundaries.py",
+    "quality": "npm run boundaries && npm run lint && npm run typecheck && npm run test && npm run build",
+    "screenshots": "node tools/screenshots.mjs",
+    "brand": "node tools/brand-assets.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "9.1.2",
+    "prettier": "3.4.2",
+    "sharp": "0.33.5"
+  }
+}

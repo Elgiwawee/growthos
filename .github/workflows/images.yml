@@ -1,0 +1,43 @@
+name: Build container images
+
+# Deployment is intentionally absent until D-003 (primary cloud and runtime) is approved.
+# This workflow proves the images build and scan; it publishes nothing.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'apps/**'
+      - 'infra/docker/**'
+      - 'package.json'
+      - 'package-lock.json'
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/api.Dockerfile
+          push: false
+          tags: growthos-api:ci
+      - name: Build landing image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/landing.Dockerfile
+          push: false
+          tags: growthos-landing:ci
+      - name: Build web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/web.Dockerfile
+          push: false
+          tags: growthos-web:ci

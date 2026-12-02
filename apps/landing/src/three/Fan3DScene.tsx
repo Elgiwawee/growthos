@@ -1,0 +1,250 @@
+'use client';
+
+import { useEffect, useMemo, useRef } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import * as THREE from 'three';
+import type { QualityTier } from '@/lib/hooks';
+import { fillRound, text as drawText } from './panels';
+
+export interface FanPanelItem {
+  id: string;
+  index: number;
+  title: string;
+  subtitle: string;
+  detail: string;
+  highlights: string[];
+  footnote: string;
+  color: string;
+  darkText: boolean;
+  badge: string;
+}
+
+function createFanCardTexture(item: FanPanelItem): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 660;
+  const ctx = canvas.getContext('2d');
+
+  if (ctx) {
+    const fg = item.darkText ? '#0f2322' : '#f4fbfa';
+    const sub = item.darkText ? '#1a423e' : '#d5f3ef';
+    const borderCol = item.darkText ? 'rgba(15, 35, 34, 0.22)' : 'rgba(244, 251, 250, 0.28)';
+    const badgeBg = item.darkText ? 'rgba(255, 255, 255, 0.45)' : 'rgba(255, 255, 255, 0.14)';
+
+    fillRound(ctx, 2, 2, 508, 656, 40, item.color, borderCol, 4);
+
+    // Top badge
+    fillRound(ctx, 36, 40, 190, 42, 21, badgeBg, borderCol, 1.5);
+    drawText(ctx, `0${item.index + 1} · ${item.badge.toUpperCase()}`, 55, 67, {
+      size: 18,
+      weight: 700,
+      color: fg,
+    });
+
+    // Title
+    const tWords = item.title.split(' ');
+    let t1 = '';
+    let t2 = '';
+    for (const w of tWords) {
+      if ((t1 + ' ' + w).trim().length <= 16) t1 = (t1 + ' ' + w).trim();
+      else t2 = (t2 + ' ' + w).trim();
+    }
+    drawText(ctx, t1, 36, 158, { size: 52, weight: 700, color: fg });
+    if (t2) drawText(ctx, t2, 36, 212, { size: 52, weight: 700, color: fg });
+
+    // Subtitle
+    const sWords = item.subtitle.split(' ');
+    let s1 = '';
+    let s2 = '';
+    for (const w of sWords) {
+      if ((s1 + ' ' + w).trim().length <= 27) s1 = (s1 + ' ' + w).trim();
+      else s2 = (s2 + ' ' + w).trim();
+    }
+    drawText(ctx, s1, 36, 286, { size: 29, weight: 500, color: sub });
+    if (s2) drawText(ctx, s2, 36, 320, { size: 29, weight: 500, color: sub });
+
+    // Divider
+    ctx.beginPath();
+    ctx.moveTo(36, 354);
+    ctx.lineTo(476, 354);
+    ctx.strokeStyle = borderCol;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Capability lines
+    item.highlights.slice(0, 3).forEach((highlight, index) => {
+      const rowY = 408 + index * 48;
+      ctx.beginPath();
+      ctx.arc(48, rowY - 8, 9, 0, Math.PI * 2);
+      ctx.fillStyle = badgeBg;
+      ctx.fill();
+      ctx.strokeStyle = borderCol;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(48, rowY - 8, 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = fg;
+      ctx.fill();
+      drawText(ctx, highlight, 70, rowY, { size: 24, weight: 500, color: fg });
+    });
+
+    // Honest footer line
+    drawText(ctx, item.footnote, 36, 604, { size: 20, weight: 600, color: sub });
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  return texture;
+}
+
+function FanCard({
+  item,
+  selectedId,
+  onSelect,
+}: {
+  item: FanPanelItem;
+  selectedId: string;
+  onSelect: (id: string) => void;
+}) {
+  const groupRef = useRef<THREE.Group>(null);
+  const initialized = useRef(false);
+  const texture = useMemo(() => createFanCardTexture(item), [item]);
+
+  useEffect(() => {
+    return () => {
+      texture.dispose();
+    };
+  }, [texture]);
+
+  const isSelected = selectedId === item.id;
+  const slotOffset = item.index - 1.5;
+  const spread = 2.02;
+  const targetX = slotOffset * spread;
+  const arcDrop = Math.abs(slotOffset) ** 2 * 0.075;
+  const targetY = -arcDrop + (isSelected ? 0.12 : 0);
+  const targetZ = isSelected ? 0.26 : 0;
+  const targetRotZ = -slotOffset * 0.06;
+  const targetRotY = -slotOffset * 0.025;
+
+  useFrame((_, delta) => {
+    const group = groupRef.current;
+    if (!group) return;
+
+    if (!initialized.current) {
+      group.position.set(targetX, targetY, targetZ);
+      group.rotation.set(0, targetRotY, targetRotZ);
+      initialized.current = true;
+      return;
+    }
+
+    const damp = 1 - Math.exp(-delta * 7.5);
+    group.position.x = THREE.MathUtils.lerp(group.position.x, targetX, damp);
+    group.position.y = THREE.MathUtils.lerp(group.position.y, targetY, damp);
+    group.position.z = THREE.MathUtils.lerp(group.position.z, targetZ, damp);
+    group.rotation.z = THREE.MathUtils.lerp(group.rotation.z, targetRotZ, damp);
+    group.rotation.y = THREE.MathUtils.lerp(group.rotation.y, targetRotY, damp);
+  });
+
+  return (
+    <group
+      ref={groupRef}
+      onClick={(event) => {
+        event.stopPropagation();
+        onSelect(item.id);
+      }}
+      onPointerOver={() => {
+        document.body.style.cursor = 'pointer';
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = 'auto';
+      }}
+    >
+      <mesh position={[0, 0, -0.05]}>
+        <boxGeometry args={[1.9, 2.45, 0.08]} />
+        <meshStandardMaterial color={item.color} roughness={0.45} metalness={0.05} />
+      </mesh>
+      <mesh position={[0, 0, 0]}>
+        <planeGeometry args={[1.88, 2.42]} />
+        <meshBasicMaterial map={texture} toneMapped={false} transparent />
+      </mesh>
+    </group>
+  );
+}
+
+function FanStage({
+  items,
+  selectedId,
+  onSelect,
+}: {
+  items: FanPanelItem[];
+  selectedId: string;
+  onSelect: (id: string) => void;
+}) {
+  const viewport = useThree((state) => state.viewport);
+  const scale = Math.min(1.08, Math.max(0.5, (viewport.width - 0.4) / 8.9));
+
+  return (
+    <group scale={scale}>
+      {items.map((item) => (
+        <FanCard key={item.id} item={item} selectedId={selectedId} onSelect={onSelect} />
+      ))}
+    </group>
+  );
+}
+
+/**
+ * Paints a short burst of frames whenever the focused pillar changes.
+ * Outside that burst the scene stays idle, so the fan costs almost nothing.
+ */
+function FanAnimationDriver({ active, selectedId }: { active: boolean; selectedId: string }) {
+  const invalidate = useThree((state) => state.invalidate);
+
+  useEffect(() => {
+    if (!active) return;
+    let frame = 0;
+    const start = performance.now();
+    const tick = () => {
+      invalidate();
+      if (performance.now() - start < 850) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [active, selectedId, invalidate]);
+
+  return null;
+}
+
+export default function Fan3DScene({
+  active,
+  tier,
+  items,
+  selectedId,
+  onSelect,
+}: {
+  active: boolean;
+  tier: QualityTier;
+  items: FanPanelItem[];
+  selectedId: string;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <Canvas
+      frameloop={active ? 'demand' : 'never'}
+      dpr={tier === 'low' ? 1 : [1, 1.75]}
+      camera={{ position: [0, 0, 6.9], fov: 28 }}
+      gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+      style={{ background: 'transparent' }}
+      aria-hidden="true"
+    >
+      <color attach="background" args={['#b4ede7']} />
+      <ambientLight intensity={1.15} />
+      <directionalLight position={[4, 6, 8]} intensity={0.75} color="#ffffff" />
+      <FanAnimationDriver active={active} selectedId={selectedId} />
+      <FanStage items={items} selectedId={selectedId} onSelect={onSelect} />
+    </Canvas>
+  );
+}

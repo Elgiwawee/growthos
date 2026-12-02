@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend quality and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Python setup for boundary check
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tools/check_boundaries.py
+      - run: npm run lint -w @growthos/landing
+      - run: npm run lint -w @growthos/web
+      - run: npm run typecheck --workspaces --if-present
+      - run: npm run test:js
+      - run: npm run build
+
+  api:
+    name: API, isolation and D-001 policy
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: growthos_test
+          POSTGRES_USER: growthos
+          POSTGRES_PASSWORD: growthos_test_only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U growthos -d growthos_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7.4-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s
+          --health-timeout 3s --health-retries 20
+    env:
+      GROWTHOS_ENV: test
+      GROWTHOS_DEBUG: 'false'
+      GROWTHOS_SECRET_KEY: ci-only-secret-key-not-for-any-real-environment
+      GROWTHOS_AUDIT_HASH_KEY: ci-only-audit-key-not-for-any-real-environment
+      GROWTHOS_DB_URL: postgresql://growthos:growthos_test_only@localhost:5432/growthos_test
+      GROWTHOS_REDIS_URL: redis://localhost:6379/0
+      GROWTHOS_ALLOWED_HOSTS: localhost,127.0.0.1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: apps/api/requirements-dev.txt
+      - run: pip install -r apps/api/requirements-dev.txt
+      - run: ruff check apps/api
+      - run: ruff format --check apps/api
+      - name: Type-check
+        working-directory: apps/api
+        run: mypy .
+      - run: python tools/check_boundaries.py
+      - name: Migrations and isolation suite
+        working-directory: apps/api
+        run: |
+          python manage.py migrate --noinput
+          python manage.py spectacular --file ../../packages/api-contract/openapi.yaml --validate
+          pytest -q
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-coverage
+          path: apps/api/htmlcov
+          if-no-files-found: ignore
+
+  docs:
+    name: Documentation and contract checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npx --yes @redocly/cli@1.34.2 lint packages/api-contract/openapi.yaml
+      - name: Verify handbook parts exist
+        run: |
+          test -f docs/handbook/README.md
+          test -f docs/handbook/part-12-implementation-roadmap.md
+          test -f docs/handbook/appendix-j-d001-decision-record.md

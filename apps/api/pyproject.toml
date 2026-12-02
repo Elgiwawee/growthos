@@ -1,0 +1,49 @@
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["apps/api"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "DJ", "RUF"]
+ignore = ["E501", "RUF012", "RUF001"]
+
+[tool.ruff.lint.per-file-ignores]
+"apps/api/**/migrations/*.py" = ["E501", "DJ001"]
+"apps/api/config/settings/*.py" = ["F403", "F405"]
+"apps/api/tests/*.py" = ["B017"]
+"apps/api/**/tests/*.py" = ["B017"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["mypy_django_plugin.main"]
+ignore_missing_imports = true
+disable_error_code = ["import-untyped", "var-annotated"]
+warn_unused_ignores = false
+exclude = [
+  "apps/api/.*/migrations/.*",
+]
+
+[[tool.mypy.overrides]]
+module = ["rest_framework", "rest_framework.*"]
+follow_untyped_imports = true
+ignore_missing_imports = true
+
+[tool.django-stubs]
+django_settings_module = "config.settings.test"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+python_files = ["test_*.py", "tests.py"]
+testpaths = ["modules", "tests"]
+addopts = "-ra --strict-markers --ds=config.settings.test"
+filterwarnings = [
+  "ignore::DeprecationWarning:django.*",
+]
+markers = [
+  "postgres: requires a real PostgreSQL database",
+  "isolation: tenant isolation suite",
+  "policy: D-001 policy suite",
+]

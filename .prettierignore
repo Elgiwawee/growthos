@@ -1,0 +1,13 @@
+dist/
+node_modules/
+coverage/
+playwright-report/
+test-results/
+_inspect/
+screenshots/
+apps/api/
+docs/handbook/
+docs/brand/
+brand/
+packages/api-contract/openapi.yaml
+package-lock.json

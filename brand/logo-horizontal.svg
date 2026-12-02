@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 64" role="img" aria-label="GrowthOS AI">
+  <title>GrowthOS AI horizontal logo</title>
+  <g transform="translate(0 0)">
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="32" cy="32" r="21.5" stroke="#14b5a5" stroke-width="5" stroke-dasharray="99 36" transform="rotate(-55 32 32)"/>
+      <path d="M20.5 41.5 L32.5 29.5 L39 36 L47 26.5" stroke="#1b7068" stroke-width="5"/>
+    </g>
+    <circle cx="47" cy="26.5" r="4.4" fill="#14b5a5"/>
+    <circle cx="20.5" cy="41.5" r="3" fill="#1b7068"/>
+  </g>
+  <text x="76" y="42" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="29" font-weight="600" letter-spacing="-0.8" fill="#0b2422">Growth<tspan fill="#14b5a5">OS</tspan><tspan font-size="13" font-weight="700" letter-spacing="1.6" fill="#1b7068" dx="7" dy="-10">AI</tspan></text>
+</svg>

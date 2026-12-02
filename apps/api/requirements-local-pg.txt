@@ -1,0 +1,3 @@
+# Optional: embedded PostgreSQL for local integration tests when Docker is unavailable.
+# Not installed in CI, which uses a PostgreSQL service container.
+pgserver==0.1.4

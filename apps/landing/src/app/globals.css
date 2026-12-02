@@ -1,0 +1,130 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --gos-hero-bg: #b4ede7;
+  --gos-page-bg: #b4ede7;
+  --gos-hero-dots: #1b7068;
+  --gos-primary: #14b5a5;
+  --gos-mist: #b4ede7;
+  --gos-deep: #1b7068;
+  --gos-slate: #8cb8bf;
+  --gos-ink-dark: #0f2322;
+  --gos-ink-muted: #244744;
+  --gos-ink-light: #f4fbfa;
+  scroll-behavior: smooth;
+}
+
+@layer base {
+  html,
+  body {
+    min-height: 100%;
+    background-color: var(--gos-page-bg);
+    color: var(--gos-ink-dark);
+  }
+
+  body {
+    @apply font-sans text-[15px] leading-relaxed antialiased;
+    overflow-x: hidden;
+  }
+
+  ::selection {
+    background: rgba(20, 181, 165, 0.32);
+    color: #0f2322;
+  }
+
+  :focus-visible {
+    outline: 2.5px solid #14b5a5;
+    outline-offset: 3px;
+    border-radius: 8px;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-semibold tracking-[-0.03em];
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+    }
+  }
+}
+
+@layer components {
+  .shell {
+    @apply mx-auto w-full max-w-shell px-5 sm:px-8;
+  }
+
+  .skip-link {
+    @apply fixed left-4 top-4 z-[100] -translate-y-24 rounded-lg bg-[#14b5a5] px-4 py-2 font-semibold text-[#0b2422] transition-transform;
+  }
+
+  .skip-link:focus {
+    @apply translate-y-0;
+  }
+
+  .cta-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-[#14b5a5] px-6 py-3 text-sm font-semibold text-[#0b2422] shadow-md transition duration-200 hover:bg-[#19cab8] active:scale-[0.99];
+  }
+
+  .cta-secondary-dark {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-[#b4ede7]/40 bg-white/10 px-5 py-2.5 text-sm font-medium text-[#f4fbfa] transition duration-200 hover:bg-white/20;
+  }
+
+  .marquee-track-left {
+    animation: marquee-left 36s linear infinite;
+  }
+
+  .marquee-track-right {
+    animation: marquee-right 38s linear infinite;
+  }
+
+  .marquee-row:hover .marquee-track-left,
+  .marquee-row:hover .marquee-track-right,
+  .marquee-row:focus-within .marquee-track-left,
+  .marquee-row:focus-within .marquee-track-right {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes marquee-left {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes marquee-right {
+  from {
+    transform: translateX(-50%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track-left,
+  .marquee-track-right {
+    animation: none !important;
+  }
+}

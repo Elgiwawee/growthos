@@ -1,0 +1,19 @@
+/* GrowthOS design tokens. The three brand colours are fixed by the brief. */
+:root {
+  --gos-primary: #14b5a5;
+  --gos-mist: #b4ede7;
+  --gos-deep: #1b7068;
+  --gos-ink: #061716;
+  --gos-ink-soft: #0b2422;
+  --gos-ink-line: rgba(180, 237, 231, 0.14);
+  --gos-paper: #f4fbfa;
+  --gos-text: #e9f7f5;
+  --gos-text-muted: #9fc4bf;
+  --gos-warning: #f4c15d;
+  --gos-danger: #f28b82;
+  --gos-radius-sm: 10px;
+  --gos-radius-md: 18px;
+  --gos-radius-lg: 28px;
+  --gos-font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --gos-font-mono: 'JetBrains Mono', 'Cascadia Code', ui-monospace, monospace;
+}

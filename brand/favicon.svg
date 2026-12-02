@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="GrowthOS AI">
+  <title>GrowthOS AI favicon</title>
+  <rect width="64" height="64" rx="14" fill="#0b2422"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="32" cy="32" r="19.5" stroke="#b4ede7" stroke-width="5.2" stroke-dasharray="90 33" transform="rotate(-55 32 32)"/>
+    <path d="M21.5 40.5 L32 30 L38 36 L45.5 27.5" stroke="#14b5a5" stroke-width="5.2"/>
+  </g>
+  <circle cx="45.5" cy="27.5" r="4.6" fill="#b4ede7"/>
+  <circle cx="21.5" cy="40.5" r="3.1" fill="#14b5a5"/>
+</svg>

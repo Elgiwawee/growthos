@@ -1,0 +1,585 @@
+openapi: 3.0.3
+info:
+  title: GrowthOS AI Platform API
+  version: 0.1.0
+  description: 'Phase 1 foundation API: identity, tenancy and audit. Phase 2 capabilities
+    (knowledge, answers, assessments, runs, approvals) are not implemented. Status:
+    PROPOSED / foundation preview.'
+paths:
+  /v1/audit-events:
+    get:
+      operationId: audit_events_retrieve
+      summary: Read the append-only audit trail
+      tags:
+      - governance
+      security:
+      - apiKeyAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEventList'
+          description: ''
+  /v1/auth/active-organisation:
+    post:
+      operationId: auth_active_organisation_create
+      summary: Select the active Organisation
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActiveOrganisationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ActiveOrganisationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ActiveOrganisationRequest'
+        required: true
+      security:
+      - apiKeyAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeMembership'
+          description: ''
+  /v1/auth/csrf:
+    get:
+      operationId: auth_csrf_retrieve
+      summary: Fetch a CSRF token and cookie
+      tags:
+      - auth
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Csrf'
+          description: ''
+  /v1/auth/login:
+    post:
+      operationId: auth_login_create
+      summary: Sign in and start a session
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+          description: ''
+  /v1/auth/logout:
+    post:
+      operationId: auth_logout_create
+      summary: Sign out and revoke the session
+      tags:
+      - auth
+      security:
+      - apiKeyAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /v1/auth/me:
+    get:
+      operationId: auth_me_retrieve
+      summary: Current user and memberships
+      tags:
+      - auth
+      security:
+      - apiKeyAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+          description: ''
+  /v1/auth/register:
+    post:
+      operationId: auth_register_create
+      summary: Create a user and first Organisation
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+          description: ''
+  /v1/organisations:
+    get:
+      operationId: organisations_retrieve
+      summary: List or create Organisations
+      tags:
+      - tenancy
+      security:
+      - apiKeyAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MembershipList'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Organisation'
+          description: ''
+    post:
+      operationId: organisations_create
+      summary: List or create Organisations
+      tags:
+      - tenancy
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganisationCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OrganisationCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OrganisationCreateRequest'
+        required: true
+      security:
+      - apiKeyAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MembershipList'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Organisation'
+          description: ''
+  /v1/workspaces:
+    get:
+      operationId: workspaces_retrieve
+      summary: List or create Workspaces in the active Organisation
+      tags:
+      - tenancy
+      security:
+      - apiKeyAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceList'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+          description: ''
+    post:
+      operationId: workspaces_create
+      summary: List or create Workspaces in the active Organisation
+      tags:
+      - tenancy
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkspaceCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WorkspaceCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WorkspaceCreateRequest'
+        required: true
+      security:
+      - apiKeyAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceList'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+          description: ''
+components:
+  schemas:
+    ActiveOrganisationRequest:
+      type: object
+      properties:
+        organisation_id:
+          type: string
+          minLength: 1
+          maxLength: 80
+      required:
+      - organisation_id
+    AuditEvent:
+      type: object
+      properties:
+        id:
+          type: string
+        sequence:
+          type: integer
+        action:
+          type: string
+        resource_type:
+          type: string
+        resource_id:
+          type: string
+        outcome:
+          type: string
+        actor_type:
+          type: string
+        actor_id:
+          type: string
+          nullable: true
+        details: {}
+        request_id:
+          type: string
+        previous_hash:
+          type: string
+        entry_hash:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - action
+      - actor_id
+      - actor_type
+      - created_at
+      - details
+      - entry_hash
+      - id
+      - outcome
+      - previous_hash
+      - request_id
+      - resource_id
+      - resource_type
+      - sequence
+    AuditEventList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEvent'
+        next_cursor:
+          type: string
+          nullable: true
+        previous_cursor:
+          type: string
+          nullable: true
+      required:
+      - data
+      - next_cursor
+      - previous_cursor
+    Csrf:
+      type: object
+      properties:
+        csrfToken:
+          type: string
+      required:
+      - csrfToken
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 128
+      required:
+      - email
+      - password
+    Me:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        memberships:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeMembership'
+        active_organisation_id:
+          type: string
+          nullable: true
+      required:
+      - active_organisation_id
+      - memberships
+      - user
+    MeMembership:
+      type: object
+      properties:
+        id:
+          type: string
+        organisation:
+          $ref: '#/components/schemas/MeOrganisation'
+        role:
+          type: string
+        role_label:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - created_at
+      - id
+      - organisation
+      - role
+      - role_label
+    MeOrganisation:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        slug:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - created_at
+      - id
+      - name
+      - slug
+    Membership:
+      type: object
+      properties:
+        id:
+          type: string
+        organisation:
+          $ref: '#/components/schemas/Organisation'
+        role:
+          type: string
+        role_label:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - created_at
+      - id
+      - organisation
+      - role
+      - role_label
+    MembershipList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Membership'
+      required:
+      - data
+    Organisation:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        slug:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - created_at
+      - id
+      - name
+      - slug
+    OrganisationCreateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+      required:
+      - name
+    OrganisationSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        slug:
+          type: string
+      required:
+      - id
+      - name
+      - slug
+    RegisterRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+        password:
+          type: string
+          writeOnly: true
+          minLength: 8
+          maxLength: 128
+        full_name:
+          type: string
+          default: ''
+          maxLength: 200
+        organisation_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+      required:
+      - email
+      - organisation_name
+      - password
+    RegisterResponse:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        organisation:
+          $ref: '#/components/schemas/OrganisationSummary'
+      required:
+      - organisation
+      - user
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+          format: email
+        full_name:
+          type: string
+        is_staff:
+          type: boolean
+        mfa_enabled:
+          type: boolean
+      required:
+      - email
+      - full_name
+      - id
+      - is_staff
+      - mfa_enabled
+    Workspace:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        slug:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - created_at
+      - id
+      - name
+      - slug
+    WorkspaceCreateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+      required:
+      - name
+    WorkspaceList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Workspace'
+      required:
+      - data
+  securitySchemes:
+    apiKeyAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: gos_<prefix>_<secret>
+      description: 'Scoped organisation API key. Sent as `Authorization: Bearer gos_...`.
+        The secret is shown once at creation and stored only as a hash.'
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: growthos_session
+tags:
+- name: auth
+  description: Registration, session lifecycle and identity
+- name: tenancy
+  description: Organisations, workspaces and memberships
+- name: governance
+  description: Auditable governance records
+- name: platform
+  description: Health and readiness

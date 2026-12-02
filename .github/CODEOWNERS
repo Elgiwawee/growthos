@@ -1,0 +1,10 @@
+# Default owners. A security reviewer must approve changes to identity, tenancy,
+# governance and connectors once a second maintainer exists (Handbook VIII.3).
+* @growthos-owner
+
+/apps/api/modules/identity/ @growthos-owner @growthos-security
+/apps/api/modules/tenancy/ @growthos-owner @growthos-security
+/apps/api/modules/governance/ @growthos-owner @growthos-security
+/apps/api/shared/ @growthos-owner @growthos-security
+/packages/api-contract/ @growthos-owner
+/docs/handbook/ @growthos-owner
