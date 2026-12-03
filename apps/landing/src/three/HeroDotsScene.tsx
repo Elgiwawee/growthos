@@ -67,10 +67,10 @@ function DotField({ count }: DotFieldProps) {
         <bufferAttribute attach="attributes-position" args={[livePositions, 3]} />
       </bufferGeometry>
       <pointsMaterial
-        size={0.08}
+        size={0.14}
         color="#1b7068"
         transparent
-        opacity={0.48}
+        opacity={0.4}
         sizeAttenuation
         depthWrite={false}
       />

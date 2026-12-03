@@ -170,7 +170,7 @@ function AudienceCardMesh({
       {/* Subtle drop shadow plane */}
       <mesh position={[0.04, -0.05, -0.05]}>
         <planeGeometry args={[2.56, 3.1]} />
-        <meshBasicMaterial color="#0f2322" transparent opacity={0.14} depthWrite={false} />
+        <meshBasicMaterial color="#0f2322" transparent opacity={0.08} depthWrite={false} />
       </mesh>
 
       {/* Straight front-facing card */}

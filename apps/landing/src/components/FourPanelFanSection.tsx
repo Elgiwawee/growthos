@@ -1,6 +1,6 @@
 'use client';
 
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ArrowUpRight, CheckSquare, Compass, TrendingUp, Users } from 'lucide-react';
@@ -11,6 +11,7 @@ import {
   useReducedMotion,
   useWebGLSupport,
 } from '@/lib/hooks';
+import { useInteractiveFan } from '@/lib/useInteractiveFan';
 import { SceneBoundary } from './SceneBoundary';
 import { BrandIcon } from './BrandLogo';
 import type { FanPanelItem } from '@/three/Fan3DScene';
@@ -79,135 +80,96 @@ const iconMap = {
   growth: TrendingUp,
 } as const;
 
-const ROTATION_MS = 6500;
-
-function FanCardBody({ item, compact = false }: { item: FanPanelItem; compact?: boolean }) {
-  const Icon = iconMap[item.id as keyof typeof iconMap];
-  return (
-    <>
-      <div>
-        <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] opacity-80">
-          0{item.index + 1} · {item.badge}
-        </span>
-        <h3 className={`mt-3 font-bold ${compact ? 'text-2xl' : 'text-xl'}`}>{item.title}</h3>
-        <p className="mt-1.5 text-sm opacity-85">{item.subtitle}</p>
-        {compact && (
-          <p className="mt-4 text-sm leading-relaxed opacity-90">{item.detail}</p>
-        )}
-        <ul className="mt-4 space-y-2">
-          {item.highlights.map((highlight) => (
-            <li key={highlight} className="flex items-center gap-2 text-xs font-medium opacity-90">
-              <span
-                className="h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-70"
-                aria-hidden="true"
-              />
-              {highlight}
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="mt-6 flex items-end justify-between gap-3">
-        <span className="text-[11px] font-semibold opacity-75">{item.footnote}</span>
-        <Icon className="h-6 w-6 shrink-0 opacity-90" aria-hidden="true" />
-      </div>
-    </>
-  );
-}
+const FAN_POSITIONS = [
+  { left: '0%', top: 32, rotation: -11 },
+  { left: '22%', top: 0, rotation: -4 },
+  { left: '47%', top: 0, rotation: 4 },
+  { left: '70%', top: 32, rotation: 11 },
+];
 
 function FanStaticFallback({
-  selectedId,
-  onSelect,
+  selectedIndex,
   reduced,
+  dragging,
+  dragOffset,
 }: {
-  selectedId: string;
-  onSelect: (id: string) => void;
+  selectedIndex: number;
   reduced: boolean;
+  dragging: boolean;
+  dragOffset: number;
 }) {
-  const activeItem = FAN_ITEMS.find((item) => item.id === selectedId) ?? FAN_ITEMS[0];
-
   return (
-    <div>
-      {/* Mobile: one readable card at a time, advanced automatically. */}
-      <div className="sm:hidden">
-        <motion.article
-          key={activeItem.id}
-          initial={reduced ? false : { opacity: 0.45 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.3 }}
-          style={{ backgroundColor: activeItem.color }}
-          className={`flex min-h-[250px] w-full flex-col justify-between rounded-3xl border p-6 text-left ${
-            activeItem.darkText
-              ? 'border-[#0f2322]/20 text-[#0f2322]'
-              : 'border-white/25 text-[#f4fbfa]'
-          }`}
-        >
-          <FanCardBody item={activeItem} compact />
-        </motion.article>
-      </div>
+    <div
+      aria-hidden="true"
+      className="relative mx-auto h-full w-full max-w-[850px]"
+    >
+      {FAN_ITEMS.map((item, index) => {
+        const selected = index === selectedIndex;
+        const Icon = iconMap[item.id as keyof typeof iconMap];
+        const slot = (index - selectedIndex + FAN_ITEMS.length + 1) % FAN_ITEMS.length;
+        const position = FAN_POSITIONS[slot];
+        if (!position) return null;
 
-      {/* Tablet and desktop: all four pillars remain visible and selectable. */}
-      <div className="hidden gap-4 sm:grid sm:grid-cols-2 lg:grid-cols-4">
-        {FAN_ITEMS.map((item) => {
-          const selected = item.id === selectedId;
-          return (
-            <article
-              key={item.id}
-              style={{ backgroundColor: item.color }}
-              className={`relative flex min-h-[220px] flex-col justify-between rounded-3xl border p-6 text-left transition ${
-                item.darkText
-                  ? 'border-[#0f2322]/20 text-[#0f2322]'
-                  : 'border-white/25 text-[#f4fbfa]'
-              } ${selected ? 'shadow-md ring-2 ring-[#0f2322]' : 'opacity-90 hover:opacity-100'}`}
-            >
-              <FanCardBody item={item} />
-              <button
-                type="button"
-                aria-pressed={selected}
-                aria-label={`Show ${item.title}`}
-                onClick={() => onSelect(item.id)}
-                className="absolute inset-0 rounded-3xl"
-              />
-            </article>
-          );
-        })}
-      </div>
+        return (
+          <motion.article
+            key={item.id}
+            initial={false}
+            animate={{
+              left: position.left,
+              top: position.top,
+              rotate: position.rotation,
+              x: dragOffset,
+              y: selected ? -8 : 0,
+              scale: selected ? 1.04 : 0.96,
+              opacity: selected ? 1 : 0.92,
+            }}
+            transition={{ duration: dragging || reduced ? 0 : 0.65, ease: 'easeInOut' }}
+            style={{
+              backgroundColor: item.color,
+              width: 'clamp(84px, 24vw, 220px)',
+              height: 'clamp(150px, 27vw, 220px)',
+              zIndex: selected ? 10 : slot + 1,
+            }}
+            className={`absolute flex flex-col justify-between rounded-2xl border p-2.5 text-left shadow-sm sm:rounded-3xl sm:p-5 ${
+              item.darkText
+                ? 'border-[#0f2322]/20 text-[#0f2322]'
+                : 'border-white/25 text-[#f4fbfa]'
+            } ${selected ? 'ring-2 ring-[#0f2322]' : ''}`}
+          >
+            <span className="font-mono text-[8px] font-bold uppercase tracking-[0.12em] opacity-80 sm:text-[11px] sm:tracking-[0.16em]">
+              0{item.index + 1} · {item.badge}
+            </span>
+            <div>
+              <h3 className="text-[clamp(0.65rem,2.7vw,1.25rem)] font-bold leading-tight sm:text-xl">
+                {item.title}
+              </h3>
+              <p className="mt-1 hidden text-xs leading-snug opacity-85 sm:block">
+                {item.subtitle}
+              </p>
+            </div>
+            <Icon className="h-4 w-4 opacity-90 sm:h-6 sm:w-6" aria-hidden="true" />
+          </motion.article>
+        );
+      })}
     </div>
   );
 }
 
 export function FourPanelFanSection() {
-  const [selectedId, setSelectedId] = useState<string>(FAN_ITEMS[0].id);
-  const [paused, setPaused] = useState(false);
-  const [pageVisible, setPageVisible] = useState(true);
   const { ref: sectionRef, inView } = useInView<HTMLElement>('280px');
   const reduced = useReducedMotion();
   const webgl = useWebGLSupport();
   const tier = useQualityTier();
   const wide = useMinWidth(1024);
-
-  const activeItem = FAN_ITEMS.find((item) => item.id === selectedId) ?? FAN_ITEMS[0];
-  const activeIndex = FAN_ITEMS.findIndex((item) => item.id === activeItem.id);
+  const fan = useInteractiveFan({
+    count: FAN_ITEMS.length,
+    initialIndex: 0,
+    active: inView,
+    reduced,
+  });
+  const activeIndex = fan.selectedIndex;
+  const activeItem = FAN_ITEMS[activeIndex] ?? FAN_ITEMS[0];
   const show3D = webgl && !reduced && wide;
-
-  useEffect(() => {
-    const onVisibility = () => setPageVisible(!document.hidden);
-    onVisibility();
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, []);
-
-  useEffect(() => {
-    if (reduced || !inView || paused || !pageVisible) return;
-
-    const timer = window.setTimeout(() => {
-      setSelectedId((previous) => {
-        const index = FAN_ITEMS.findIndex((item) => item.id === previous);
-        return FAN_ITEMS[(index + 1) % FAN_ITEMS.length].id;
-      });
-    }, ROTATION_MS);
-
-    return () => window.clearTimeout(timer);
-  }, [selectedId, reduced, inView, paused, pageVisible]);
 
   return (
     <section
@@ -232,66 +194,74 @@ export function FourPanelFanSection() {
         </div>
 
         <div
-          onMouseEnter={() => setPaused(true)}
-          onMouseLeave={() => setPaused(false)}
-          onFocusCapture={() => setPaused(true)}
-          onBlurCapture={(event) => {
-            const next = event.relatedTarget as Node | null;
-            if (!next || !event.currentTarget.contains(next)) setPaused(false);
-          }}
+          role="group"
+          aria-roledescription="carousel"
+          aria-label="Four Growth Pillars. Drag horizontally or use the left and right arrow keys to explore."
+          aria-keyshortcuts="ArrowLeft ArrowRight Home End"
+          tabIndex={0}
+          onKeyDown={fan.onKeyDown}
+          onPointerDown={fan.onPointerDown}
+          onPointerMove={fan.onPointerMove}
+          onPointerUp={fan.onPointerUp}
+          onPointerCancel={fan.onPointerCancel}
+          onWheel={fan.onWheel}
+          className={`mt-8 w-full touch-pan-y select-none rounded-3xl cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f2322] focus-visible:ring-offset-2 focus-visible:ring-offset-[#b4ede7] ${
+            show3D ? 'h-[320px] sm:h-[400px] lg:h-[440px]' : 'h-[274px] sm:h-[310px]'
+          }`}
         >
-          <div className="mt-8">
-            {show3D ? (
-              <div className="h-[320px] w-full sm:h-[400px] lg:h-[440px]">
-                <SceneBoundary
-                  fallback={
-                    <FanStaticFallback
-                      selectedId={selectedId}
-                      onSelect={setSelectedId}
-                      reduced={reduced}
-                    />
-                  }
-                >
-                  <Suspense
-                    fallback={
-                      <FanStaticFallback
-                        selectedId={selectedId}
-                        onSelect={setSelectedId}
-                        reduced={reduced}
-                      />
-                    }
-                  >
-                    <Fan3DScene
-                      active={inView}
-                      tier={tier}
-                      items={FAN_ITEMS}
-                      selectedId={selectedId}
-                      onSelect={setSelectedId}
-                    />
-                  </Suspense>
-                </SceneBoundary>
-              </div>
-            ) : (
-              <FanStaticFallback
-                selectedId={selectedId}
-                onSelect={setSelectedId}
-                reduced={reduced}
-              />
-            )}
-          </div>
+          {show3D ? (
+            <SceneBoundary
+              fallback={
+                <FanStaticFallback
+                  selectedIndex={activeIndex}
+                  reduced={reduced}
+                  dragging={fan.dragging}
+                  dragOffset={fan.dragOffset}
+                />
+              }
+            >
+              <Suspense
+                fallback={
+                  <FanStaticFallback
+                    selectedIndex={activeIndex}
+                    reduced={reduced}
+                    dragging={fan.dragging}
+                    dragOffset={fan.dragOffset}
+                  />
+                }
+              >
+                <Fan3DScene
+                  active={inView}
+                  tier={tier}
+                  items={FAN_ITEMS}
+                  selectedIndex={activeIndex}
+                  dragOffsetRef={fan.dragOffsetRef}
+                  dragging={fan.dragging}
+                />
+              </Suspense>
+            </SceneBoundary>
+          ) : (
+            <FanStaticFallback
+              selectedIndex={activeIndex}
+              reduced={reduced}
+              dragging={fan.dragging}
+              dragOffset={fan.dragOffset}
+            />
+          )}
+        </div>
 
           <div className="mx-auto mt-6 max-w-4xl rounded-3xl border border-[#0f2322]/15 bg-white/55 p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#0f2322]/10 pb-4">
               <div className="flex flex-wrap gap-2">
                 {FAN_ITEMS.map((item) => {
-                  const isSelected = item.id === selectedId;
+                  const isSelected = item.index === activeIndex;
                   return (
                     <button
                       key={item.id}
                       type="button"
                       aria-pressed={isSelected}
                       aria-controls="fan-detail"
-                      onClick={() => setSelectedId(item.id)}
+                      onClick={() => fan.selectIndex(item.index)}
                       style={{ backgroundColor: isSelected ? item.color : undefined }}
                       className={`min-h-11 rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${
                         isSelected
@@ -334,7 +304,6 @@ export function FourPanelFanSection() {
               </span>
             </div>
           </div>
-        </div>
       </div>
     </section>
   );

@@ -1,15 +1,24 @@
 'use client';
 
 import { useEffect, useMemo, useRef } from 'react';
-import { Canvas, useThree } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { QualityTier } from '@/lib/hooks';
-import { PANEL_HEIGHT, PANEL_WIDTH, stepDrawers, type StepDemoKind } from './stepScenes';
+import {
+  getStepLoopProgress,
+  PANEL_HEIGHT,
+  PANEL_WIDTH,
+  stepDrawers,
+  type StepDemoKind,
+} from './stepScenes';
 
-function useStaticCanvasTexture(
-  painter: (ctx: CanvasRenderingContext2D) => void,
+const WALKTHROUGH_PLAYBACK_SPEED = 1.25;
+
+function useSceneCanvasTexture(
+  painter: (ctx: CanvasRenderingContext2D, progress: number) => void,
   width: number,
   height: number,
+  initialProgress: number,
 ) {
   const bundle = useMemo(() => {
     const canvas = document.createElement('canvas');
@@ -25,13 +34,11 @@ function useStaticCanvasTexture(
 
     if (ctx) {
       ctx.setTransform(width / PANEL_WIDTH, 0, 0, height / PANEL_HEIGHT, 0, 0);
-      painter(ctx);
+      painter(ctx, initialProgress);
       texture.needsUpdate = true;
     }
     return { canvas, ctx, texture };
-    // The painter is a stable module-level renderer for a fixed kind.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [width, height]);
+  }, [height, initialProgress, painter, width]);
 
   useEffect(() => {
     return () => {
@@ -43,36 +50,59 @@ function useStaticCanvasTexture(
 }
 
 /**
- * One straight, front-facing product surface. The interface is drawn once into
- * a canvas texture at full logical resolution, then displayed as a single plane
- * with consistent margins. No floating overlays, skewing or stacked panels
- * obscure the interface, and no GPU time is spent on motion nobody is reading.
+ * The UI remains one straight, front-facing surface. Its canvas texture is
+ * repainted only while visible, so interaction sequences pause cleanly offscreen.
  */
 function StraightProductStage({
   kind,
   active,
   textureWidth,
   textureHeight,
+  initialElapsed,
+  onElapsedChange,
 }: {
   kind: StepDemoKind;
   active: boolean;
   textureWidth: number;
   textureHeight: number;
+  initialElapsed: number;
+  onElapsedChange: (elapsed: number) => void;
 }) {
   const config = stepDrawers[kind];
   const invalidate = useThree((state) => state.invalidate);
-  const mounted = useRef(false);
+  const elapsed = useRef(initialElapsed);
 
-  const bundle = useStaticCanvasTexture(config.draw, textureWidth, textureHeight);
+  const bundle = useSceneCanvasTexture(
+    config.drawAtProgress,
+    textureWidth,
+    textureHeight,
+    getStepLoopProgress(initialElapsed),
+  );
 
   useEffect(() => {
-    if (active) invalidate();
+    if (!active) return;
+
+    let timer: number;
+    const requestFrame = () => {
+      timer = window.setTimeout(() => {
+        invalidate();
+        requestFrame();
+      }, 1000 / 30);
+    };
+
+    invalidate();
+    requestFrame();
+    return () => window.clearTimeout(timer);
   }, [active, invalidate]);
 
-  useEffect(() => {
-    if (mounted.current) invalidate();
-    mounted.current = true;
-  }, [invalidate]);
+  useFrame((_, delta) => {
+    if (!active || !bundle.ctx) return;
+
+    elapsed.current += Math.min(delta, 0.05) * WALKTHROUGH_PLAYBACK_SPEED;
+    config.drawAtProgress(bundle.ctx, getStepLoopProgress(elapsed.current));
+    bundle.texture.needsUpdate = true;
+    onElapsedChange(elapsed.current);
+  });
 
   return (
     <mesh>
@@ -86,10 +116,14 @@ export default function StepDemoCanvas({
   kind,
   active,
   tier,
+  initialElapsed,
+  onElapsedChange,
 }: {
   kind: StepDemoKind;
   active: boolean;
   tier: QualityTier;
+  initialElapsed: number;
+  onElapsedChange: (elapsed: number) => void;
 }) {
   const cardBg = stepDrawers[kind].cardBg;
   const textureWidth = tier === 'low' ? 768 : 1024;
@@ -111,6 +145,8 @@ export default function StepDemoCanvas({
         active={active}
         textureWidth={textureWidth}
         textureHeight={textureHeight}
+        initialElapsed={initialElapsed}
+        onElapsedChange={onElapsedChange}
       />
     </Canvas>
   );

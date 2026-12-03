@@ -52,3 +52,6 @@ Thumbs.db
 
 # Internal inspection artefacts (never committed)
 _inspect/
+
+# Next.js build output
+**/.next/

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
+import { AnimatedDotPattern } from './AnimatedDotPattern';
 
 export function FinalCta() {
   return (
@@ -9,16 +10,8 @@ export function FinalCta() {
       className="bg-[#b4ede7] pb-20 pt-8 text-[#f4fbfa] sm:pb-24"
     >
       <div className="shell">
-        {/* Bold Bounty-proportioned dark CTA card with subtle dot-matrix pattern */}
         <div className="relative overflow-hidden rounded-3xl bg-[#1b7068] p-8 shadow-card sm:p-12 lg:p-14">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-0 w-1/2 opacity-25"
-            style={{
-              backgroundImage: 'radial-gradient(#b4ede7 2px, transparent 2px)',
-              backgroundSize: '20px 20px',
-            }}
-          />
+          <AnimatedDotPattern color="#b4ede7" />
 
           <div className="relative z-10 grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr]">
             <div>

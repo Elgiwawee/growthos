@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { QualityTier } from '@/lib/hooks';
@@ -103,12 +103,14 @@ function createFanCardTexture(item: FanPanelItem): THREE.CanvasTexture {
 
 function FanCard({
   item,
-  selectedId,
-  onSelect,
+  selectedIndex,
+  slotOffset,
+  dragOffsetRef,
 }: {
   item: FanPanelItem;
-  selectedId: string;
-  onSelect: (id: string) => void;
+  selectedIndex: number;
+  slotOffset: number;
+  dragOffsetRef: MutableRefObject<number>;
 }) {
   const groupRef = useRef<THREE.Group>(null);
   const initialized = useRef(false);
@@ -120,8 +122,7 @@ function FanCard({
     };
   }, [texture]);
 
-  const isSelected = selectedId === item.id;
-  const slotOffset = item.index - 1.5;
+  const isSelected = selectedIndex === item.index;
   const spread = 2.02;
   const targetX = slotOffset * spread;
   const arcDrop = Math.abs(slotOffset) ** 2 * 0.075;
@@ -129,6 +130,7 @@ function FanCard({
   const targetZ = isSelected ? 0.26 : 0;
   const targetRotZ = -slotOffset * 0.06;
   const targetRotY = -slotOffset * 0.025;
+  const targetScale = isSelected ? 1.04 : 1;
 
   useFrame((_, delta) => {
     const group = groupRef.current;
@@ -137,32 +139,26 @@ function FanCard({
     if (!initialized.current) {
       group.position.set(targetX, targetY, targetZ);
       group.rotation.set(0, targetRotY, targetRotZ);
+      group.scale.setScalar(targetScale);
       initialized.current = true;
       return;
     }
 
     const damp = 1 - Math.exp(-delta * 7.5);
-    group.position.x = THREE.MathUtils.lerp(group.position.x, targetX, damp);
+    group.position.x = THREE.MathUtils.lerp(
+      group.position.x,
+      targetX + dragOffsetRef.current * 1.2,
+      damp,
+    );
     group.position.y = THREE.MathUtils.lerp(group.position.y, targetY, damp);
     group.position.z = THREE.MathUtils.lerp(group.position.z, targetZ, damp);
     group.rotation.z = THREE.MathUtils.lerp(group.rotation.z, targetRotZ, damp);
     group.rotation.y = THREE.MathUtils.lerp(group.rotation.y, targetRotY, damp);
+    group.scale.setScalar(THREE.MathUtils.lerp(group.scale.x, targetScale, damp));
   });
 
   return (
-    <group
-      ref={groupRef}
-      onClick={(event) => {
-        event.stopPropagation();
-        onSelect(item.id);
-      }}
-      onPointerOver={() => {
-        document.body.style.cursor = 'pointer';
-      }}
-      onPointerOut={() => {
-        document.body.style.cursor = 'auto';
-      }}
-    >
+    <group ref={groupRef}>
       <mesh position={[0, 0, -0.05]}>
         <boxGeometry args={[1.9, 2.45, 0.08]} />
         <meshStandardMaterial color={item.color} roughness={0.45} metalness={0.05} />
@@ -177,21 +173,30 @@ function FanCard({
 
 function FanStage({
   items,
-  selectedId,
-  onSelect,
+  selectedIndex,
+  dragOffsetRef,
 }: {
   items: FanPanelItem[];
-  selectedId: string;
-  onSelect: (id: string) => void;
+  selectedIndex: number;
+  dragOffsetRef: MutableRefObject<number>;
 }) {
   const viewport = useThree((state) => state.viewport);
   const scale = Math.min(1.08, Math.max(0.5, (viewport.width - 0.4) / 8.9));
 
   return (
     <group scale={scale}>
-      {items.map((item) => (
-        <FanCard key={item.id} item={item} selectedId={selectedId} onSelect={onSelect} />
-      ))}
+      {items.map((item) => {
+        const slot = (item.index - selectedIndex + items.length + 1) % items.length;
+        return (
+          <FanCard
+            key={item.id}
+            item={item}
+            selectedIndex={selectedIndex}
+            slotOffset={slot - 1.5}
+            dragOffsetRef={dragOffsetRef}
+          />
+        );
+      })}
     </group>
   );
 }
@@ -200,11 +205,19 @@ function FanStage({
  * Paints a short burst of frames whenever the focused pillar changes.
  * Outside that burst the scene stays idle, so the fan costs almost nothing.
  */
-function FanAnimationDriver({ active, selectedId }: { active: boolean; selectedId: string }) {
+function FanAnimationDriver({
+  active,
+  selectedIndex,
+  dragging,
+}: {
+  active: boolean;
+  selectedIndex: number;
+  dragging: boolean;
+}) {
   const invalidate = useThree((state) => state.invalidate);
 
   useEffect(() => {
-    if (!active) return;
+    if (!active || dragging) return;
     let frame = 0;
     const start = performance.now();
     const tick = () => {
@@ -213,7 +226,7 @@ function FanAnimationDriver({ active, selectedId }: { active: boolean; selectedI
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [active, selectedId, invalidate]);
+  }, [active, dragging, selectedIndex, invalidate]);
 
   return null;
 }
@@ -222,18 +235,20 @@ export default function Fan3DScene({
   active,
   tier,
   items,
-  selectedId,
-  onSelect,
+  selectedIndex,
+  dragOffsetRef,
+  dragging,
 }: {
   active: boolean;
   tier: QualityTier;
   items: FanPanelItem[];
-  selectedId: string;
-  onSelect: (id: string) => void;
+  selectedIndex: number;
+  dragOffsetRef: MutableRefObject<number>;
+  dragging: boolean;
 }) {
   return (
     <Canvas
-      frameloop={active ? 'demand' : 'never'}
+      frameloop={active ? (dragging ? 'always' : 'demand') : 'never'}
       dpr={tier === 'low' ? 1 : [1, 1.75]}
       camera={{ position: [0, 0, 6.9], fov: 28 }}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
@@ -243,8 +258,8 @@ export default function Fan3DScene({
       <color attach="background" args={['#b4ede7']} />
       <ambientLight intensity={1.15} />
       <directionalLight position={[4, 6, 8]} intensity={0.75} color="#ffffff" />
-      <FanAnimationDriver active={active} selectedId={selectedId} />
-      <FanStage items={items} selectedId={selectedId} onSelect={onSelect} />
+      <FanAnimationDriver active={active} selectedIndex={selectedIndex} dragging={dragging} />
+      <FanStage items={items} selectedIndex={selectedIndex} dragOffsetRef={dragOffsetRef} />
     </Canvas>
   );
 }

@@ -37,14 +37,15 @@ function wrapLines(
 }
 
 /**
- * A straight, front-facing prompt surface. The full example is painted at once,
- * so the card is always readable even if the tab is throttled or backgrounded.
+ * A straight, front-facing prompt surface that can repaint each typing step.
  */
 function drawPromptSurface(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
   example: HeroPromptExample,
+  promptText: string,
+  typing: boolean,
 ) {
   ctx.clearRect(0, 0, width, height);
 
@@ -61,14 +62,30 @@ function drawPromptSurface(
   });
 
   ctx.font = '600 30px Inter, "Segoe UI", system-ui, -apple-system, sans-serif';
-  const promptLines = wrapLines(ctx, example.prompt, 900);
+  const promptLines = wrapLines(
+    ctx,
+    promptText || 'Describe what you want GrowthOS to prepare',
+    900,
+  );
   promptLines.slice(0, 2).forEach((line, index) => {
     drawText(ctx, line, 40, 105 + index * 41, {
       size: 30,
       weight: 600,
-      color: '#0f2322',
+      color: promptText ? '#0f2322' : '#6b8b87',
     });
   });
+
+  if (typing) {
+    const lastLine = promptLines[promptLines.length - 1] ?? '';
+    const cursorX = promptText ? 40 + ctx.measureText(lastLine).width + 2 : 40;
+    const cursorY = 84 + (promptLines.length - 1) * 41;
+    ctx.strokeStyle = '#14b5a5';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cursorX, cursorY);
+    ctx.lineTo(cursorX, cursorY + 27);
+    ctx.stroke();
+  }
 
   drawText(ctx, example.agentReply, 40, 172, {
     size: 17,
@@ -105,7 +122,17 @@ function drawPromptSurface(
   });
 }
 
-function PromptCardMesh({ example, active }: { example: HeroPromptExample; active: boolean }) {
+function PromptCardMesh({
+  example,
+  active,
+  promptText,
+  typing,
+}: {
+  example: HeroPromptExample;
+  active: boolean;
+  promptText: string;
+  typing: boolean;
+}) {
   const invalidate = useThree((state) => state.invalidate);
 
   const { texture } = useMemo(() => {
@@ -120,7 +147,7 @@ function PromptCardMesh({ example, active }: { example: HeroPromptExample; activ
     tex.magFilter = THREE.LinearFilter;
     tex.generateMipmaps = false;
     if (ctx) {
-      drawPromptSurface(ctx, canvas.width, canvas.height, example);
+      drawPromptSurface(ctx, canvas.width, canvas.height, example, promptText, typing);
       tex.needsUpdate = true;
     }
     return { texture: tex };
@@ -132,11 +159,11 @@ function PromptCardMesh({ example, active }: { example: HeroPromptExample; activ
     const canvas = texture.image as HTMLCanvasElement | undefined;
     const ctx = canvas?.getContext('2d');
     if (ctx && canvas) {
-      drawPromptSurface(ctx, canvas.width, canvas.height, example);
+      drawPromptSurface(ctx, canvas.width, canvas.height, example, promptText, typing);
       texture.needsUpdate = true;
       invalidate();
     }
-  }, [example, texture, invalidate]);
+  }, [example, promptText, typing, texture, invalidate]);
 
   useEffect(() => {
     if (active) invalidate();
@@ -160,10 +187,14 @@ export default function HeroPromptScene({
   active,
   tier,
   example,
+  promptText,
+  typing,
 }: {
   active: boolean;
   tier: QualityTier;
   example: HeroPromptExample;
+  promptText: string;
+  typing: boolean;
 }) {
   return (
     <Canvas
@@ -174,7 +205,12 @@ export default function HeroPromptScene({
       style={{ background: 'transparent' }}
       aria-hidden="true"
     >
-      <PromptCardMesh example={example} active={active} />
+      <PromptCardMesh
+        example={example}
+        active={active}
+        promptText={promptText}
+        typing={typing}
+      />
     </Canvas>
   );
 }

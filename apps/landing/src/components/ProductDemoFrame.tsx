@@ -1,6 +1,6 @@
 'use client';
 
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useCallback, useRef } from 'react';
 import { useInView, useQualityTier, useReducedMotion, useWebGLSupport } from '@/lib/hooks';
 import { SceneBoundary } from './SceneBoundary';
 import { StepDemoPoster } from './StepDemoPoster';
@@ -25,6 +25,10 @@ export function ProductDemoFrame({ kind }: { kind: StepDemoKind }) {
   const reduced = useReducedMotion();
   const webgl = useWebGLSupport();
   const tier = useQualityTier();
+  const elapsed = useRef(0);
+  const onElapsedChange = useCallback((value: number) => {
+    elapsed.current = value;
+  }, []);
   const cardBg = stepDrawers[kind].cardBg;
 
   return (
@@ -39,7 +43,13 @@ export function ProductDemoFrame({ kind }: { kind: StepDemoKind }) {
           {webgl && !reduced && nearViewport ? (
             <SceneBoundary fallback={<StepDemoPoster kind={kind} />}>
               <Suspense fallback={<StepDemoPoster kind={kind} />}>
-                <StepDemoCanvas kind={kind} active={isPlaying} tier={tier} />
+                <StepDemoCanvas
+                  kind={kind}
+                  active={isPlaying}
+                  tier={tier}
+                  initialElapsed={elapsed.current}
+                  onElapsedChange={onElapsedChange}
+                />
               </Suspense>
             </SceneBoundary>
           ) : (

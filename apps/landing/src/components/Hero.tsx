@@ -1,8 +1,17 @@
 'use client';
 
-import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, FileSpreadsheet, FileText } from 'lucide-react';
+import { AnimatedDotPattern } from './AnimatedDotPattern';
 import {
   useInView,
   useMinWidth,
@@ -13,7 +22,6 @@ import {
 import { SceneBoundary } from './SceneBoundary';
 import type { HeroPromptExample } from '@/three/HeroPromptScene';
 
-const HeroDotsScene = lazy(() => import('@/three/HeroDotsScene'));
 const HeroPromptScene = lazy(() => import('@/three/HeroPromptScene'));
 
 const PROMPT_EXAMPLES: HeroPromptExample[] = [
@@ -40,37 +48,21 @@ const PROMPT_EXAMPLES: HeroPromptExample[] = [
   },
   {
     id: 'pa',
-    label: 'PA / VA Ops',
+    label: 'PA/VA Ops',
     prompt: 'Summarise client meetings and draft follow-up emails',
     agentReply: 'Agent extracts action items & prepares email drafts for your confirmation.',
     actionTag: 'Executive assistant',
   },
 ];
 
-const ROTATION_MS = 7000;
-
-function StaticDotsFallback() {
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-0 opacity-35"
-      style={{
-        backgroundImage:
-          'radial-gradient(circle at 14% 18%, #1b7068 0 1.5px, transparent 1.6px), radial-gradient(circle at 62% 28%, #1b7068 0 1.5px, transparent 1.6px), radial-gradient(circle at 84% 64%, #1b7068 0 1.5px, transparent 1.6px), radial-gradient(circle at 32% 72%, #1b7068 0 1.5px, transparent 1.6px)',
-        backgroundSize: '260px 220px, 310px 250px, 280px 230px, 340px 260px',
-      }}
-    />
-  );
-}
-
 function PromptChips() {
   return (
     <>
-      <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[#0f2322]/15 bg-white px-3 py-1 text-[11px] font-semibold text-[#1b7068]">
+      <span className="inline-flex min-h-7 items-center gap-1 rounded-full border border-[#0f2322]/15 bg-white px-2.5 py-1 text-[10px] font-semibold text-[#1b7068] sm:min-h-8 sm:gap-1.5 sm:px-3 sm:text-[11px]">
         <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
         Pipeline export
       </span>
-      <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[#0f2322]/15 bg-white px-3 py-1 text-[11px] font-semibold text-[#1b7068]">
+      <span className="inline-flex min-h-7 items-center gap-1 rounded-full border border-[#0f2322]/15 bg-white px-2.5 py-1 text-[10px] font-semibold text-[#1b7068] sm:min-h-8 sm:gap-1.5 sm:px-3 sm:text-[11px]">
         <FileText className="h-3.5 w-3.5" aria-hidden="true" />
         Onboarding notes
       </span>
@@ -80,29 +72,44 @@ function PromptChips() {
 
 function HeroPromptFallback({
   example,
+  promptText,
+  typing,
   onEdit,
   showAction = true,
 }: {
   example: HeroPromptExample;
+  promptText: string;
+  typing: boolean;
   onEdit: () => void;
   showAction?: boolean;
 }) {
   return (
-    <div className="rounded-3xl border border-[#0f2322]/15 bg-[#f4fbfa] p-5 text-left shadow-soft sm:p-6">
+    <div className="rounded-2xl border border-[#0f2322]/15 bg-[#f4fbfa] p-4 text-left shadow-soft sm:rounded-3xl sm:p-6">
       <p className="text-xs font-bold text-[#1b7068]">
         {example.label} · {example.actionTag}
       </p>
-      <p className="mt-3 text-lg font-semibold leading-snug text-[#0f2322] sm:text-2xl">
-        {example.prompt}
+      <p className="mt-2 min-h-[3.25rem] text-base font-semibold leading-snug text-[#0f2322] sm:mt-3 sm:min-h-0 sm:text-2xl">
+        {promptText || (
+          <span className="font-medium text-[#6b8b87]">
+            Describe what you want GrowthOS to prepare
+          </span>
+        )}
+        {typing && (
+          <span className="ml-0.5 font-normal text-[#14b5a5]" aria-hidden="true">
+            |
+          </span>
+        )}
       </p>
-      <p className="mt-3 text-xs leading-relaxed text-[#2d5753]">{example.agentReply}</p>
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      <p className="mt-2 text-[11px] leading-relaxed text-[#2d5753] sm:mt-3 sm:text-xs">
+        {example.agentReply}
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-1.5 sm:mt-4 sm:gap-2">
         <PromptChips />
         {showAction && (
           <button
             type="button"
             onClick={onEdit}
-            className="ml-auto inline-flex min-h-11 items-center justify-center rounded-full bg-[#14b5a5] px-4 text-xs font-bold text-[#0b2422] transition hover:bg-[#19cab8]"
+            className="ml-auto inline-flex min-h-10 items-center justify-center rounded-full bg-[#14b5a5] px-3.5 text-xs font-bold text-[#0b2422] transition hover:bg-[#19cab8] sm:min-h-11 sm:px-4"
           >
             Write your own
           </button>
@@ -112,10 +119,138 @@ function HeroPromptFallback({
   );
 }
 
+function HeroPromptPlayback({
+  example,
+  show3D,
+  active,
+  tier,
+  reduced,
+  paused,
+  onEdit,
+  onNextExample,
+}: {
+  example: HeroPromptExample;
+  show3D: boolean;
+  active: boolean;
+  tier: ReturnType<typeof useQualityTier>;
+  reduced: boolean;
+  paused: boolean;
+  onEdit: () => void;
+  onNextExample: () => void;
+}) {
+  const [displayedPrompt, setDisplayedPrompt] = useState('');
+  const promptCycle = useRef<{
+    phase: 'typing' | 'holding' | 'deleting' | 'next';
+    characterIndex: number;
+  }>({ phase: 'typing', characterIndex: 0 });
+
+  useEffect(() => {
+    if (paused) return;
+
+    let timer: number;
+    const examplePrompt = example.prompt;
+    const advance = () => {
+      const cycle = promptCycle.current;
+
+      if (cycle.phase === 'typing') {
+        if (cycle.characterIndex < examplePrompt.length) {
+          cycle.characterIndex += 1;
+          setDisplayedPrompt(examplePrompt.slice(0, cycle.characterIndex));
+          timer = window.setTimeout(advance, 42);
+        } else {
+          cycle.phase = 'holding';
+          timer = window.setTimeout(advance, 1500);
+        }
+        return;
+      }
+
+      if (cycle.phase === 'holding') {
+        cycle.phase = 'deleting';
+        timer = window.setTimeout(advance, 550);
+        return;
+      }
+
+      if (cycle.phase === 'deleting') {
+        if (cycle.characterIndex > 0) {
+          cycle.characterIndex -= 1;
+          setDisplayedPrompt(examplePrompt.slice(0, cycle.characterIndex));
+          timer = window.setTimeout(advance, 24);
+        } else {
+          cycle.phase = 'next';
+          timer = window.setTimeout(advance, 450);
+        }
+        return;
+      }
+
+      cycle.phase = 'typing';
+      cycle.characterIndex = 0;
+      setDisplayedPrompt('');
+      onNextExample();
+    };
+
+    timer = window.setTimeout(advance, 0);
+    return () => window.clearTimeout(timer);
+  }, [example.prompt, onNextExample, paused]);
+
+  const promptText = reduced ? example.prompt : displayedPrompt;
+
+  if (show3D) {
+    return (
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={onEdit}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            onEdit();
+          }
+        }}
+        aria-label="Edit the GrowthOS prompt"
+        className="relative h-[180px] w-full cursor-text sm:h-[196px]"
+      >
+        <span className="sr-only">
+          {example.label}: {example.prompt}. Activate to write your own prompt.
+        </span>
+        <SceneBoundary
+          fallback={
+            <HeroPromptFallback
+              example={example}
+              promptText={promptText}
+              typing={!reduced}
+              onEdit={onEdit}
+              showAction={false}
+            />
+          }
+        >
+          <Suspense fallback={null}>
+            <HeroPromptScene
+              active={active}
+              example={example}
+              promptText={promptText}
+              typing={!reduced}
+              tier={tier}
+            />
+          </Suspense>
+        </SceneBoundary>
+      </div>
+    );
+  }
+
+  return (
+    <HeroPromptFallback
+      example={example}
+      promptText={promptText}
+      typing={!reduced}
+      onEdit={onEdit}
+    />
+  );
+}
+
 export function Hero() {
   const router = useRouter();
   const [activeIndex, setActiveIndex] = useState(0);
-  const [prompt, setPrompt] = useState<string>(PROMPT_EXAMPLES[0].prompt);
+  const [prompt, setPrompt] = useState('');
   const [editingPrompt, setEditingPrompt] = useState(false);
   const [hoverPaused, setHoverPaused] = useState(false);
   const [focusPaused, setFocusPaused] = useState(false);
@@ -129,6 +264,12 @@ export function Hero() {
 
   const activeExample = PROMPT_EXAMPLES[activeIndex];
   const show3D = webgl && !reduced && wide;
+  const animationPaused =
+    editingPrompt || reduced || !inView || hoverPaused || focusPaused || !pageVisible;
+
+  const nextExample = useCallback(() => {
+    setActiveIndex((previous) => (previous + 1) % PROMPT_EXAMPLES.length);
+  }, []);
 
   useEffect(() => {
     const onVisibility = () => setPageVisible(!document.hidden);
@@ -137,30 +278,6 @@ export function Hero() {
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
 
-  useEffect(() => {
-    if (editingPrompt) return;
-    setPrompt(activeExample.prompt);
-  }, [activeExample, editingPrompt]);
-
-  useEffect(() => {
-    if (editingPrompt || reduced || !inView || hoverPaused || focusPaused || !pageVisible) {
-      return;
-    }
-
-    const timer = window.setTimeout(() => {
-      setActiveIndex((previous) => {
-        if (PROMPT_EXAMPLES.length < 2) return previous;
-        let next = previous;
-        while (next === previous) {
-          next = Math.floor(Math.random() * PROMPT_EXAMPLES.length);
-        }
-        return next;
-      });
-    }, ROTATION_MS);
-
-    return () => window.clearTimeout(timer);
-  }, [activeIndex, editingPrompt, reduced, inView, hoverPaused, focusPaused, pageVisible]);
-
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const cleaned = prompt.trim() || activeExample.prompt;
@@ -168,12 +285,8 @@ export function Hero() {
   }
 
   function openEditor() {
-    setEditingPrompt(true);
-  }
-
-  function closeEditor() {
     setPrompt(activeExample.prompt);
-    setEditingPrompt(false);
+    setEditingPrompt(true);
   }
 
   return (
@@ -182,18 +295,7 @@ export function Hero() {
       id="top"
       className="relative isolate overflow-hidden bg-[#b4ede7] pb-16 pt-32 text-[#0f2322] sm:pb-24 sm:pt-40"
     >
-      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-        <StaticDotsFallback />
-        {webgl && !reduced && (
-          <div className="absolute inset-0">
-            <SceneBoundary fallback={<StaticDotsFallback />}>
-              <Suspense fallback={null}>
-                <HeroDotsScene active={inView} tier={tier} />
-              </Suspense>
-            </SceneBoundary>
-          </div>
-        )}
-      </div>
+      <AnimatedDotPattern color="#1b7068" />
 
       <div className="shell relative z-10">
         <div className="mx-auto max-w-3xl text-center">
@@ -212,7 +314,7 @@ export function Hero() {
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="mx-auto mt-10 max-w-3xl">
+        <form onSubmit={handleSubmit} className="mx-auto mt-7 max-w-3xl sm:mt-10">
           <div
             onMouseEnter={() => setHoverPaused(true)}
             onMouseLeave={() => setHoverPaused(false)}
@@ -223,7 +325,7 @@ export function Hero() {
             }}
           >
             {editingPrompt ? (
-              <div className="rounded-3xl border border-[#0f2322]/15 bg-[#f4fbfa] p-5 text-left shadow-soft sm:p-6">
+              <div className="rounded-2xl border border-[#0f2322]/15 bg-[#f4fbfa] p-4 text-left shadow-soft sm:rounded-3xl sm:p-6">
                 <label
                   htmlFor="hero-growth-prompt"
                   className="block text-xs font-bold text-[#1b7068]"
@@ -232,58 +334,29 @@ export function Hero() {
                 </label>
                 <textarea
                   id="hero-growth-prompt"
-                  rows={3}
+                  rows={2}
                   autoFocus
                   value={prompt}
                   onChange={(event) => setPrompt(event.target.value)}
                   onFocus={(event) => event.currentTarget.select()}
                   placeholder="Describe the growth outcome you want GrowthOS to prepare…"
-                  className="mt-2 w-full resize-none bg-transparent text-lg font-semibold leading-snug text-[#0f2322] placeholder:text-[#244744]/50 focus:outline-none sm:text-2xl"
+                  className="mt-2 min-h-[72px] w-full resize-none bg-transparent text-base font-semibold leading-snug text-[#0f2322] placeholder:text-[#244744]/50 focus:outline-none sm:min-h-[88px] sm:text-2xl"
                 />
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-3 text-xs text-[#2d5753]">
+                <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-[#2d5753]">
                   <span>GrowthOS will prepare a starting point for your review.</span>
-                  <button
-                    type="button"
-                    onClick={closeEditor}
-                    className="inline-flex min-h-11 items-center font-semibold text-[#1b7068] underline-offset-4 hover:underline"
-                  >
-                    Preview examples
-                  </button>
                 </div>
               </div>
-            ) : show3D ? (
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={openEditor}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    openEditor();
-                  }
-                }}
-                aria-label="Edit the GrowthOS prompt"
-                className="relative h-[180px] w-full cursor-text sm:h-[196px]"
-              >
-                <span className="sr-only">
-                  {activeExample.label}: {activeExample.prompt}. Activate to write your own prompt.
-                </span>
-                <SceneBoundary
-                  fallback={
-                    <HeroPromptFallback
-                      example={activeExample}
-                      onEdit={openEditor}
-                      showAction={false}
-                    />
-                  }
-                >
-                  <Suspense fallback={null}>
-                    <HeroPromptScene active={inView} example={activeExample} tier={tier} />
-                  </Suspense>
-                </SceneBoundary>
-              </div>
             ) : (
-              <HeroPromptFallback example={activeExample} onEdit={openEditor} />
+              <HeroPromptPlayback
+                example={activeExample}
+                show3D={show3D}
+                active={inView}
+                tier={tier}
+                reduced={reduced}
+                paused={animationPaused}
+                onEdit={openEditor}
+                onNextExample={nextExample}
+              />
             )}
 
             {show3D && !editingPrompt && (
