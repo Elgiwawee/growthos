@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import { AnimatedDotPattern } from './AnimatedDotPattern';
+import { GridWaveDots } from './GridWaveDots';
 
 export function FinalCta() {
   return (
@@ -10,10 +10,16 @@ export function FinalCta() {
       className="bg-[#b4ede7] pb-20 pt-8 text-[#f4fbfa] sm:pb-24"
     >
       <div className="shell">
-        <div className="relative overflow-hidden rounded-3xl bg-[#1b7068] p-8 shadow-card sm:p-12 lg:p-14">
-          <AnimatedDotPattern color="#b4ede7" />
+        <div className="relative overflow-hidden rounded-3xl bg-[#1b7068] px-6 py-16 shadow-card sm:p-12 lg:p-14">
+          <GridWaveDots
+            color="#b4ede7"
+            spacing={34}
+            radius={2}
+            opacity={0.5}
+            speed={38}
+          />
 
-          <div className="relative z-10 grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr]">
+          <div className="relative z-10 grid items-center gap-8 sm:gap-10 lg:grid-cols-[1.15fr_0.85fr]">
             <div>
               <h2
                 id="final-cta-heading"

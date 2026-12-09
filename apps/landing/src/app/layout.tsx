@@ -7,8 +7,12 @@ export const metadata: Metadata = {
   description:
     'Identify opportunities. Diagnose growth gaps. A workspace where AI agents handle your business issues, work as your PA/VA.',
   icons: {
-    icon: '/brand/growthos-icon.png',
-    apple: '/brand/growthos-icon.png',
+    icon: [
+      { url: '/favicon-32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/favicon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/favicon.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: '/apple-touch-icon.png',
   },
   openGraph: {
     title: 'GrowthOS AI — Accelerate your business growth',

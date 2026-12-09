@@ -8,13 +8,17 @@ import {
 } from './panels';
 
 export type StepDemoKind = 'step1' | 'step2' | 'step3' | 'step4';
+export type StepDemoLayout = 'desktop' | 'mobile';
+
+export const MOBILE_PANEL_WIDTH = 520;
+export const MOBILE_PANEL_HEIGHT = 608;
 
 /**
- * The complete interaction holds briefly before easing back to its ready state.
+ * Crisp, energetic walkthrough pacing with a short hold before smooth reset.
  */
-export const STEP_SEQUENCE_SECONDS = 14;
-export const STEP_COMPLETE_HOLD_SECONDS = 2.4;
-export const STEP_RESET_SECONDS = 0.9;
+export const STEP_SEQUENCE_SECONDS = 5.4;
+export const STEP_COMPLETE_HOLD_SECONDS = 1.6;
+export const STEP_RESET_SECONDS = 0.45;
 
 export function getStepLoopProgress(elapsed: number): number {
   const cycle =
@@ -44,12 +48,12 @@ const UI = {
   soft: '#f2faf9',
   mint: '#e4f7f4',
   slateSoft: '#eaf4f5',
-  border: 'rgba(15, 35, 34, 0.12)',
-  borderStrong: 'rgba(20, 181, 165, 0.42)',
-  borderSlate: 'rgba(140, 184, 191, 0.7)',
+  border: 'rgba(15, 35, 34, 0.14)',
+  borderStrong: 'rgba(20, 181, 165, 0.48)',
+  borderSlate: 'rgba(140, 184, 191, 0.78)',
   ink: '#0f2322',
-  muted: '#3d5f5b',
-  faint: '#6b8b87',
+  muted: '#1e423e',
+  faint: '#355c57',
   primary: '#14b5a5',
   deep: '#1b7068',
   mist: '#b4ede7',
@@ -86,13 +90,16 @@ function drawPill(
   x: number,
   y: number,
   tone: Tone = 'muted',
+  fontSize = 13,
+  height = 26,
 ): number {
   const colors = TONES[tone];
-  setFont(ctx, 13, 700);
-  const width = ctx.measureText(label).width + 22;
-  fillRound(ctx, x, y, width, 26, 13, colors.bg, colors.border, 1.2);
-  drawText(ctx, label, x + width / 2, y + 18, {
-    size: 13,
+  setFont(ctx, fontSize, 700);
+  const padX = Math.round(fontSize * 0.9);
+  const width = ctx.measureText(label).width + padX * 2;
+  fillRound(ctx, x, y, width, height, height / 2, colors.bg, colors.border, 1.3);
+  drawText(ctx, label, x + width / 2, y + height / 2 + fontSize * 0.35, {
+    size: fontSize,
     weight: 700,
     color: colors.text,
     align: 'center',
@@ -106,8 +113,9 @@ function drawCard(
   y: number,
   width: number,
   height: number,
+  stroke = UI.border,
 ) {
-  fillRound(ctx, x, y, width, height, 16, UI.card, UI.border, 1.5);
+  fillRound(ctx, x, y, width, height, 16, UI.card, stroke, 1.5);
 }
 
 function drawProgressBar(
@@ -118,8 +126,16 @@ function drawProgressBar(
   height: number,
   ratio: number,
 ) {
-  fillRound(ctx, x, y, width, height, height / 2, 'rgba(15, 35, 34, 0.09)');
-  fillRound(ctx, x, y, Math.max(height, width * clamp01(ratio)), height, height / 2, UI.primary);
+  fillRound(ctx, x, y, width, height, height / 2, 'rgba(15, 35, 34, 0.1)');
+  fillRound(
+    ctx,
+    x,
+    y,
+    Math.max(height, width * clamp01(ratio)),
+    height,
+    height / 2,
+    UI.primary,
+  );
 }
 
 function drawCheckCircle(
@@ -133,8 +149,8 @@ function drawCheckCircle(
   ctx.arc(x, y, radius, 0, Math.PI * 2);
   ctx.fillStyle = done ? UI.mint : UI.card;
   ctx.fill();
-  ctx.strokeStyle = done ? UI.primary : 'rgba(15, 35, 34, 0.22)';
-  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = done ? UI.primary : 'rgba(15, 35, 34, 0.25)';
+  ctx.lineWidth = 1.8;
   ctx.stroke();
 
   if (done) {
@@ -143,7 +159,7 @@ function drawCheckCircle(
     ctx.lineTo(x - radius * 0.1, y + radius * 0.35);
     ctx.lineTo(x + radius * 0.46, y - radius * 0.34);
     ctx.strokeStyle = UI.deep;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.stroke();
@@ -192,8 +208,49 @@ function wrapLines(
   return lines;
 }
 
-/** Shared GrowthOS application chrome used by all four product views. */
-function drawAppChrome(
+function revealAmount(progress: number, start: number, end: number): number {
+  const amount = clamp01((progress - start) / Math.max(0.001, end - start));
+  return 1 - (1 - amount) ** 3;
+}
+
+function drawWithSlide(
+  ctx: CanvasRenderingContext2D,
+  progress: number,
+  start: number,
+  end: number,
+  offsetY: number,
+  paint: () => void,
+) {
+  const t = revealAmount(progress, start, end);
+  if (t <= 0) return;
+
+  ctx.save();
+  ctx.globalAlpha *= t;
+  ctx.translate(0, (1 - t) * offsetY);
+  paint();
+  ctx.restore();
+}
+
+function drawFileChip(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  label: string,
+  width: number,
+  height = 38,
+  fontSize = 13,
+) {
+  fillRound(ctx, x, y, width, height, 11, UI.soft, UI.border, 1.2);
+  drawDocumentIcon(ctx, x + 7, y + Math.round((height - 26) / 2), 26);
+  drawText(ctx, label, x + 40, y + Math.round(height / 2 + fontSize * 0.36), {
+    size: fontSize,
+    weight: 600,
+    color: UI.ink,
+  });
+}
+
+/** Shared GrowthOS desktop chrome (1024x640). */
+function drawDesktopChrome(
   ctx: CanvasRenderingContext2D,
   active: NavId,
   title: string,
@@ -206,7 +263,6 @@ function drawAppChrome(
   roundRect(ctx, 16, 16, PANEL_WIDTH - 32, PANEL_HEIGHT - 32, 26);
   ctx.clip();
 
-  // Product top bar
   ctx.fillStyle = UI.card;
   ctx.fillRect(16, 16, PANEL_WIDTH - 32, 76);
   ctx.strokeStyle = UI.border;
@@ -216,7 +272,6 @@ function drawAppChrome(
   ctx.lineTo(PANEL_WIDTH - 16, 92);
   ctx.stroke();
 
-  // Wordmark is set as plain product text, not a recreated logo asset.
   ctx.beginPath();
   ctx.arc(46, 54, 6, 0, Math.PI * 2);
   ctx.fillStyle = UI.primary;
@@ -257,7 +312,6 @@ function drawAppChrome(
   ctx.fillStyle = UI.deep;
   ctx.fill();
 
-  // Content surface
   ctx.fillStyle = UI.canvas;
   ctx.fillRect(16, 92, PANEL_WIDTH - 32, PANEL_HEIGHT - 108);
 
@@ -265,42 +319,62 @@ function drawAppChrome(
   drawText(ctx, subtitle, 56, 181, { size: 16, weight: 500, color: UI.muted });
 }
 
-function drawFileChip(
+/** Shared GrowthOS mobile chrome (520x608) with large legible typography. */
+function drawMobileChrome(
   ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  label: string,
-  width: number,
+  active: NavId,
+  title: string,
+  subtitle: string,
 ) {
-  fillRound(ctx, x, y, width, 38, 11, UI.soft, UI.border, 1.2);
-  drawDocumentIcon(ctx, x + 8, y + 5, 28);
-  drawText(ctx, label, x + 44, y + 24, { size: 13, weight: 600, color: UI.ink });
-}
-
-function revealAmount(progress: number, start: number, end: number): number {
-  const amount = clamp01((progress - start) / (end - start));
-  return amount * amount * (3 - 2 * amount);
-}
-
-function drawWithReveal(
-  ctx: CanvasRenderingContext2D,
-  progress: number,
-  start: number,
-  end: number,
-  paint: () => void,
-) {
-  const alpha = revealAmount(progress, start, end);
-  if (alpha <= 0) return;
+  ctx.clearRect(0, 0, MOBILE_PANEL_WIDTH, MOBILE_PANEL_HEIGHT);
+  fillRound(
+    ctx,
+    8,
+    8,
+    MOBILE_PANEL_WIDTH - 16,
+    MOBILE_PANEL_HEIGHT - 16,
+    24,
+    UI.card,
+    UI.border,
+    2,
+  );
 
   ctx.save();
-  ctx.globalAlpha *= alpha;
-  paint();
-  ctx.restore();
+  roundRect(ctx, 8, 8, MOBILE_PANEL_WIDTH - 16, MOBILE_PANEL_HEIGHT - 16, 24);
+  ctx.clip();
+
+  // Top bar
+  ctx.fillStyle = UI.card;
+  ctx.fillRect(8, 8, MOBILE_PANEL_WIDTH - 16, 58);
+  ctx.strokeStyle = UI.border;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(8, 66);
+  ctx.lineTo(MOBILE_PANEL_WIDTH - 8, 66);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(32, 37, 6, 0, Math.PI * 2);
+  ctx.fillStyle = UI.primary;
+  ctx.fill();
+  drawText(ctx, 'GrowthOS', 48, 44, { size: 21, weight: 700, color: UI.ink });
+
+  const activeNav = NAV.find((item) => item.id === active);
+  if (activeNav) {
+    drawPill(ctx, activeNav.label, MOBILE_PANEL_WIDTH - 168, 22, 'done', 15, 30);
+  }
+
+  // Content area
+  ctx.fillStyle = UI.canvas;
+  ctx.fillRect(8, 66, MOBILE_PANEL_WIDTH - 16, MOBILE_PANEL_HEIGHT - 74);
+
+  drawText(ctx, title, 28, 108, { size: 26, weight: 700, color: UI.ink });
+  drawText(ctx, subtitle, 28, 134, { size: 17, weight: 500, color: UI.muted });
 }
 
-/** Step 1 — Ask */
-function drawStep1(ctx: CanvasRenderingContext2D, progress = 1) {
-  drawAppChrome(
+/** Step 1 — Ask (Desktop) */
+function drawStep1Desktop(ctx: CanvasRenderingContext2D, progress = 1) {
+  drawDesktopChrome(
     ctx,
     'ask',
     'New request',
@@ -308,13 +382,13 @@ function drawStep1(ctx: CanvasRenderingContext2D, progress = 1) {
   );
 
   drawCard(ctx, 56, 208, 912, 192);
-  drawText(ctx, 'YOUR GOAL', 82, 240, { size: 13, weight: 700, color: UI.deep });
+  drawText(ctx, 'YOUR GOAL', 82, 240, { size: 13.5, weight: 700, color: UI.deep });
 
   const prompt =
     'Find 20 qualified prospects and identify why trial users drop off before day 7.';
   setFont(ctx, 22, 600);
   const typedCharacters = Math.floor(
-    prompt.length * revealAmount(progress, 0.04, 0.4),
+    prompt.length * revealAmount(progress, 0.0, 0.34),
   );
   const typedPrompt = prompt.slice(0, typedCharacters);
   const promptLines = wrapLines(ctx, typedPrompt, 780);
@@ -327,22 +401,22 @@ function drawStep1(ctx: CanvasRenderingContext2D, progress = 1) {
     const cursorX = 82 + ctx.measureText(lastLine).width + 2;
     const cursorY = 266 + (promptLines.length - 1) * 31;
     ctx.strokeStyle = UI.primary;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.moveTo(cursorX, cursorY);
     ctx.lineTo(cursorX, cursorY + 22);
     ctx.stroke();
   }
 
-  drawWithReveal(ctx, progress, 0.42, 0.49, () =>
-    drawFileChip(ctx, 82, 344, 'Q3_Pipeline_Export.csv', 196),
+  drawWithSlide(ctx, progress, 0.24, 0.38, 10, () =>
+    drawFileChip(ctx, 82, 344, 'Q3_Pipeline_Export.csv', 198),
   );
-  drawWithReveal(ctx, progress, 0.5, 0.57, () =>
-    drawFileChip(ctx, 288, 344, 'Onboarding_Notes.pdf', 184),
+  drawWithSlide(ctx, progress, 0.3, 0.44, 10, () =>
+    drawFileChip(ctx, 290, 344, 'Onboarding_Notes.pdf', 188),
   );
-  drawWithReveal(ctx, progress, 0.42, 0.49, () => {
-    fillRound(ctx, 482, 344, 138, 38, 11, UI.card, UI.borderSlate, 1.2);
-    drawText(ctx, '+ Add context', 551, 368, {
+  drawWithSlide(ctx, progress, 0.34, 0.46, 10, () => {
+    fillRound(ctx, 488, 344, 138, 38, 11, UI.card, UI.borderSlate, 1.2);
+    drawText(ctx, '+ Add context', 557, 368, {
       size: 13,
       weight: 600,
       color: UI.deep,
@@ -350,18 +424,18 @@ function drawStep1(ctx: CanvasRenderingContext2D, progress = 1) {
     });
   });
 
-  drawWithReveal(ctx, progress, 0.59, 0.63, () => {
-    const pressed = progress >= 0.64 && progress < 0.68;
+  drawWithSlide(ctx, progress, 0.38, 0.48, 8, () => {
+    const pressed = progress >= 0.49 && progress < 0.56;
     fillRound(
       ctx,
-      842,
+      838,
       pressed ? 340 : 338,
-      100,
+      104,
       46,
       23,
       pressed ? UI.deep : UI.primary,
     );
-    drawText(ctx, 'Send  →', 892, pressed ? 368 : 366, {
+    drawText(ctx, pressed ? 'Sent  ✓' : 'Send  →', 890, pressed ? 368 : 366, {
       size: 15,
       weight: 700,
       color: pressed ? UI.light : UI.ink,
@@ -369,21 +443,27 @@ function drawStep1(ctx: CanvasRenderingContext2D, progress = 1) {
     });
   });
 
-  drawCard(ctx, 56, 420, 912, 176);
+  drawCard(
+    ctx,
+    56,
+    420,
+    912,
+    176,
+    progress >= 0.52 ? UI.borderStrong : UI.border,
+  );
 
-  drawWithReveal(ctx, progress, 0.68, 0.74, () => {
+  drawWithSlide(ctx, progress, 0.5, 0.62, 8, () => {
     ctx.beginPath();
-    ctx.arc(82, 450, 5, 0, Math.PI * 2);
+    ctx.arc(82, 450, 5.5, 0, Math.PI * 2);
     ctx.fillStyle = UI.primary;
     ctx.fill();
-    drawText(ctx, 'GrowthOS', 94, 455, { size: 17, weight: 700, color: UI.ink });
-    drawPill(ctx, 'Starting point', 178, 438, 'opportunity');
+    drawText(ctx, 'GrowthOS', 95, 455, { size: 17, weight: 700, color: UI.ink });
+    drawPill(ctx, 'Starting point', 182, 437, 'opportunity');
   });
 
-  const response =
-    'Goal and 2 attachments received. Preparing your workspace:';
+  const response = 'Goal and 2 attachments received. Preparing your workspace:';
   const responseCharacters = Math.floor(
-    response.length * revealAmount(progress, 0.7, 0.84),
+    response.length * revealAmount(progress, 0.54, 0.68),
   );
   drawText(ctx, response.slice(0, responseCharacters), 82, 489, {
     size: 16,
@@ -397,15 +477,15 @@ function drawStep1(ctx: CanvasRenderingContext2D, progress = 1) {
     'Prepare opportunities and growth gaps for your review',
   ];
   rows.forEach((row, index) => {
-    const start = 0.84 + index * 0.045;
-    drawWithReveal(ctx, progress, start, start + 0.045, () => {
+    const start = 0.66 + index * 0.08;
+    drawWithSlide(ctx, progress, start, start + 0.09, 10, () => {
       ctx.beginPath();
-      ctx.arc(88, 520 + index * 26, 3, 0, Math.PI * 2);
+      ctx.arc(88, 520 + index * 26, 3.5, 0, Math.PI * 2);
       ctx.fillStyle = UI.deep;
       ctx.fill();
-      drawText(ctx, row, 102, 525 + index * 26, {
+      drawText(ctx, row, 104, 525 + index * 26, {
         size: 15.5,
-        weight: 500,
+        weight: 600,
         color: UI.ink,
       });
     });
@@ -414,9 +494,84 @@ function drawStep1(ctx: CanvasRenderingContext2D, progress = 1) {
   ctx.restore();
 }
 
-/** Step 2 — Understand */
-function drawStep2(ctx: CanvasRenderingContext2D, progress = 1) {
-  drawAppChrome(
+/** Step 1 — Ask (Mobile 520x608) */
+function drawStep1Mobile(ctx: CanvasRenderingContext2D, progress = 1) {
+  drawMobileChrome(ctx, 'ask', 'New request', 'Tell GrowthOS what you want to achieve.');
+
+  drawCard(ctx, 28, 154, 464, 224);
+  drawText(ctx, 'YOUR GOAL', 48, 186, { size: 16, weight: 700, color: UI.deep });
+
+  const prompt =
+    'Find 20 prospects & spot why trial users drop off before day 7.';
+  setFont(ctx, 23, 600);
+  const typedChars = Math.floor(prompt.length * revealAmount(progress, 0.0, 0.34));
+  const promptLines = wrapLines(ctx, prompt.slice(0, typedChars), 424);
+  promptLines.slice(0, 3).forEach((line, index) => {
+    drawText(ctx, line, 48, 222 + index * 32, { size: 23, weight: 600, color: UI.ink });
+  });
+
+  if (typedChars > 0 && typedChars < prompt.length) {
+    const lastIdx = Math.max(0, promptLines.length - 1);
+    const lastLine = promptLines[lastIdx] ?? '';
+    const cursorX = 48 + ctx.measureText(lastLine).width + 3;
+    const cursorY = 202 + lastIdx * 32;
+    ctx.strokeStyle = UI.primary;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(cursorX, cursorY);
+    ctx.lineTo(cursorX, cursorY + 24);
+    ctx.stroke();
+  }
+
+  drawWithSlide(ctx, progress, 0.24, 0.38, 10, () => {
+    drawFileChip(ctx, 48, 322, 'Pipeline.csv', 152, 40, 15);
+    drawFileChip(ctx, 210, 322, 'Notes.pdf', 136, 40, 15);
+  });
+
+  drawWithSlide(ctx, progress, 0.38, 0.48, 8, () => {
+    const pressed = progress >= 0.49 && progress < 0.56;
+    fillRound(ctx, 362, 320, 112, 44, 22, pressed ? UI.deep : UI.primary);
+    drawText(ctx, pressed ? 'Sent ✓' : 'Send →', 418, 348, {
+      size: 16.5,
+      weight: 700,
+      color: pressed ? UI.light : UI.ink,
+      align: 'center',
+    });
+  });
+
+  drawCard(ctx, 28, 394, 464, 186, progress >= 0.52 ? UI.borderStrong : UI.border);
+  drawWithSlide(ctx, progress, 0.5, 0.62, 10, () => {
+    ctx.beginPath();
+    ctx.arc(52, 424, 6, 0, Math.PI * 2);
+    ctx.fillStyle = UI.primary;
+    ctx.fill();
+    drawText(ctx, 'GrowthOS', 68, 431, { size: 19, weight: 700, color: UI.ink });
+    drawPill(ctx, 'Starting point', 172, 410, 'opportunity', 14, 28);
+  });
+
+  const rows = [
+    'Structure pipeline vs. target criteria',
+    'Map onboarding drop-off signals',
+    'Prepare findings for your approval',
+  ];
+  rows.forEach((row, index) => {
+    const start = 0.62 + index * 0.09;
+    drawWithSlide(ctx, progress, start, start + 0.1, 10, () => {
+      drawCheckCircle(ctx, 56, 466 + index * 36, 9, true);
+      drawText(ctx, row, 76, 472 + index * 36, {
+        size: 18,
+        weight: 600,
+        color: UI.ink,
+      });
+    });
+  });
+
+  ctx.restore();
+}
+
+/** Step 2 — Understand (Desktop) */
+function drawStep2Desktop(ctx: CanvasRenderingContext2D, progress = 1) {
+  drawDesktopChrome(
     ctx,
     'context',
     'Business context',
@@ -424,7 +579,7 @@ function drawStep2(ctx: CanvasRenderingContext2D, progress = 1) {
   );
 
   drawCard(ctx, 56, 208, 356, 388);
-  drawText(ctx, 'Sources', 80, 244, { size: 18, weight: 700, color: UI.ink });
+  drawText(ctx, 'Sources', 80, 244, { size: 18.5, weight: 700, color: UI.ink });
   drawText(ctx, 'Two files and a workspace profile', 80, 268, {
     size: 13.5,
     weight: 500,
@@ -439,8 +594,8 @@ function drawStep2(ctx: CanvasRenderingContext2D, progress = 1) {
 
   sources.forEach((source, index) => {
     const y = 292 + index * 58;
-    const start = 0.1 + index * 0.12;
-    drawWithReveal(ctx, progress, start, start + 0.1, () => {
+    const start = 0.04 + index * 0.09;
+    drawWithSlide(ctx, progress, start, start + 0.1, 10, () => {
       drawDocumentIcon(ctx, 80, y, 30);
       drawText(ctx, source.name, 122, y + 17, { size: 15, weight: 600, color: UI.ink });
       drawText(ctx, source.meta, 122, y + 35, {
@@ -449,29 +604,29 @@ function drawStep2(ctx: CanvasRenderingContext2D, progress = 1) {
         color: UI.muted,
       });
     });
-    drawWithReveal(ctx, progress, start + 0.06, start + 0.14, () =>
-      drawCheckCircle(ctx, 386, y + 15, 8, true),
+    drawWithSlide(ctx, progress, start + 0.06, start + 0.16, 4, () =>
+      drawCheckCircle(ctx, 386, y + 15, 8.5, true),
     );
   });
 
-  const readiness = 0.85 * revealAmount(progress, 0.42, 0.7);
+  const readiness = 0.88 * revealAmount(progress, 0.16, 0.56);
   drawText(ctx, 'Context readiness', 80, 500, {
     size: 13,
     weight: 600,
     color: UI.muted,
   });
-  drawProgressBar(ctx, 80, 514, 300, 8, readiness);
-  drawWithReveal(ctx, progress, 0.72, 0.84, () =>
-    drawText(ctx, 'Ready for analysis', 80, 548, {
-      size: 13,
-      weight: 600,
+  drawProgressBar(ctx, 80, 514, 300, 9, readiness);
+  drawWithSlide(ctx, progress, 0.52, 0.65, 6, () =>
+    drawText(ctx, 'Ready for analysis', 80, 550, {
+      size: 13.5,
+      weight: 700,
       color: UI.deep,
     }),
   );
 
-  drawCard(ctx, 436, 208, 532, 388);
+  drawCard(ctx, 436, 208, 532, 388, progress >= 0.72 ? UI.borderStrong : UI.border);
   drawText(ctx, 'What GrowthOS understands', 460, 244, {
-    size: 18,
+    size: 18.5,
     weight: 700,
     color: UI.ink,
   });
@@ -490,20 +645,20 @@ function drawStep2(ctx: CanvasRenderingContext2D, progress = 1) {
 
   context.forEach(([label, value], index) => {
     const y = 306 + index * 64;
-    const start = 0.34 + index * 0.13;
-    drawWithReveal(ctx, progress, start, start + 0.1, () => {
+    const start = 0.24 + index * 0.12;
+    drawWithSlide(ctx, progress, start, start + 0.12, 12, () => {
       drawText(ctx, label, 460, y, { size: 12, weight: 700, color: UI.deep });
-      drawText(ctx, value, 460, y + 25, { size: 17, weight: 500, color: UI.ink });
+      drawText(ctx, value, 460, y + 25, { size: 17, weight: 600, color: UI.ink });
     });
   });
 
-  drawWithReveal(ctx, progress, 0.87, 0.95, () =>
+  drawWithSlide(ctx, progress, 0.74, 0.86, 8, () =>
     drawPill(ctx, 'Saved to workspace', 460, 548, 'done'),
   );
-  drawWithReveal(ctx, progress, 0.9, 0.98, () =>
-    drawText(ctx, 'Ready when you are', 620, 566, {
-      size: 13,
-      weight: 500,
+  drawWithSlide(ctx, progress, 0.8, 0.9, 8, () =>
+    drawText(ctx, 'Ready when you are', 626, 566, {
+      size: 13.5,
+      weight: 600,
       color: UI.muted,
     }),
   );
@@ -511,9 +666,53 @@ function drawStep2(ctx: CanvasRenderingContext2D, progress = 1) {
   ctx.restore();
 }
 
-/** Step 3 — Intelligence */
-function drawStep3(ctx: CanvasRenderingContext2D, progress = 1) {
-  drawAppChrome(
+/** Step 2 — Understand (Mobile 520x608) */
+function drawStep2Mobile(ctx: CanvasRenderingContext2D, progress = 1) {
+  drawMobileChrome(ctx, 'context', 'Business context', 'Sources organised into your workspace.');
+
+  drawCard(ctx, 28, 154, 464, 184);
+  drawText(ctx, 'Sources linked', 48, 186, { size: 19, weight: 700, color: UI.ink });
+
+  const sources = ['Q3_Pipeline_Export.csv', 'Onboarding_Notes.pdf', 'Workspace profile'];
+  sources.forEach((name, index) => {
+    const y = 204 + index * 36;
+    const start = 0.04 + index * 0.09;
+    drawWithSlide(ctx, progress, start, start + 0.1, 8, () => {
+      drawCheckCircle(ctx, 58, y + 10, 9, true);
+      drawText(ctx, name, 78, y + 16, { size: 18, weight: 600, color: UI.ink });
+    });
+  });
+
+  const readiness = 0.9 * revealAmount(progress, 0.18, 0.55);
+  drawProgressBar(ctx, 48, 314, 424, 9, readiness);
+
+  drawCard(ctx, 28, 352, 464, 228, progress >= 0.72 ? UI.borderStrong : UI.border);
+  drawText(ctx, 'What GrowthOS understands', 48, 384, { size: 19, weight: 700, color: UI.ink });
+
+  const items = [
+    ['GOAL', 'Qualified prospects & earlier activation'],
+    ['SIGNALS', 'Day-7 drop-off · unowned day-3 handoff'],
+    ['NEXT QUESTION', 'Who owns the day-3 handoff?'],
+  ];
+  items.forEach(([label, value], index) => {
+    const y = 416 + index * 46;
+    const start = 0.28 + index * 0.13;
+    drawWithSlide(ctx, progress, start, start + 0.12, 10, () => {
+      drawText(ctx, label, 48, y, { size: 13.5, weight: 700, color: UI.deep });
+      drawText(ctx, value, 48, y + 22, { size: 17.5, weight: 600, color: UI.ink });
+    });
+  });
+
+  drawWithSlide(ctx, progress, 0.72, 0.86, 8, () =>
+    drawPill(ctx, 'Saved to workspace ✓', 48, 540, 'done', 14, 28),
+  );
+
+  ctx.restore();
+}
+
+/** Step 3 — Intelligence (Desktop) */
+function drawStep3Desktop(ctx: CanvasRenderingContext2D, progress = 1) {
+  drawDesktopChrome(
     ctx,
     'intelligence',
     'Intelligence',
@@ -535,9 +734,9 @@ function drawStep3(ctx: CanvasRenderingContext2D, progress = 1) {
 
   indicators.forEach((indicator, index) => {
     const y = 284 + index * 42;
-    const start = 0.1 + index * 0.13;
-    const rowProgress = revealAmount(progress, start, start + 0.15);
-    drawWithReveal(ctx, progress, start, start + 0.15, () => {
+    const start = 0.04 + index * 0.1;
+    const rowProgress = revealAmount(progress, start, start + 0.16);
+    drawWithSlide(ctx, progress, start, start + 0.14, 8, () => {
       const rowAlpha = ctx.globalAlpha;
       drawText(ctx, indicator.label, 80, y, {
         size: 15.5,
@@ -548,8 +747,8 @@ function drawStep3(ctx: CanvasRenderingContext2D, progress = 1) {
       for (let dot = 0; dot < 5; dot += 1) {
         const fill = clamp01(rowProgress * indicator.level - dot);
         ctx.beginPath();
-        ctx.arc(250 + dot * 16, y - 5, 4, 0, Math.PI * 2);
-        ctx.fillStyle = fill > 0 ? UI.deep : 'rgba(15, 35, 34, 0.12)';
+        ctx.arc(250 + dot * 16, y - 5, 4.2, 0, Math.PI * 2);
+        ctx.fillStyle = fill > 0 ? UI.deep : 'rgba(15, 35, 34, 0.14)';
         ctx.globalAlpha = rowAlpha * (fill > 0 ? fill : 1);
         ctx.fill();
         ctx.globalAlpha = rowAlpha;
@@ -559,34 +758,32 @@ function drawStep3(ctx: CanvasRenderingContext2D, progress = 1) {
     });
   });
 
-  drawCard(ctx, 510, 208, 458, 176);
+  drawCard(ctx, 510, 208, 458, 176, progress >= 0.42 ? UI.borderStrong : UI.border);
   drawText(ctx, 'Primary growth gap', 534, 242, {
     size: 18,
     weight: 700,
     color: UI.ink,
   });
-  drawWithReveal(ctx, progress, 0.48, 0.59, () =>
+  drawWithSlide(ctx, progress, 0.28, 0.42, 10, () =>
     drawText(ctx, 'Day-3 onboarding handoff', 534, 282, {
       size: 21,
       weight: 700,
       color: UI.ink,
     }),
   );
-  drawWithReveal(ctx, progress, 0.58, 0.68, () =>
+  drawWithSlide(ctx, progress, 0.36, 0.5, 8, () => {
     drawText(ctx, 'No owner is assigned, so new trials', 534, 308, {
       size: 15.5,
       weight: 500,
       color: UI.muted,
-    }),
-  );
-  drawWithReveal(ctx, progress, 0.62, 0.72, () =>
+    });
     drawText(ctx, 'stall before activation.', 534, 330, {
       size: 15.5,
       weight: 500,
       color: UI.muted,
-    }),
-  );
-  drawWithReveal(ctx, progress, 0.69, 0.78, () =>
+    });
+  });
+  drawWithSlide(ctx, progress, 0.46, 0.58, 6, () =>
     drawPill(ctx, 'Needs review', 534, 348, 'review'),
   );
 
@@ -620,8 +817,8 @@ function drawStep3(ctx: CanvasRenderingContext2D, progress = 1) {
 
   findings.forEach((finding, index) => {
     const y = 458 + index * 46;
-    const start = 0.73 + index * 0.08;
-    drawWithReveal(ctx, progress, start, start + 0.1, () => {
+    const start = 0.52 + index * 0.11;
+    drawWithSlide(ctx, progress, start, start + 0.12, 10, () => {
       const pillWidth = drawPill(ctx, finding.type, 80, y, finding.tone);
       drawText(ctx, finding.title, 80 + pillWidth + 16, y + 18, {
         size: 15.5,
@@ -629,8 +826,8 @@ function drawStep3(ctx: CanvasRenderingContext2D, progress = 1) {
         color: UI.ink,
       });
       drawText(ctx, finding.status, 628, y + 18, {
-        size: 12.5,
-        weight: 600,
+        size: 13,
+        weight: 700,
         color: UI.deep,
         align: 'right',
       });
@@ -650,14 +847,13 @@ function drawStep3(ctx: CanvasRenderingContext2D, progress = 1) {
     ['Awaiting review', '1'],
   ];
   signals.forEach(([label, value], index) => {
-    const y = 476 + index * 34;
-    drawText(ctx, label, 696, y, { size: 14, weight: 500, color: UI.muted });
-    const count = Math.floor(
-      Number(value) *
-        revealAmount(progress, 0.32 + index * 0.18, 0.5 + index * 0.18),
+    const y = 478 + index * 35;
+    drawText(ctx, label, 696, y, { size: 14.5, weight: 500, color: UI.muted });
+    const count = Math.round(
+      Number(value) * revealAmount(progress, 0.16 + index * 0.14, 0.42 + index * 0.14),
     );
     drawText(ctx, String(count), 936, y, {
-      size: 16,
+      size: 17,
       weight: 700,
       color: UI.deep,
       align: 'right',
@@ -667,9 +863,69 @@ function drawStep3(ctx: CanvasRenderingContext2D, progress = 1) {
   ctx.restore();
 }
 
-/** Step 4 — Execute */
-function drawStep4(ctx: CanvasRenderingContext2D, progress = 1) {
-  drawAppChrome(
+/** Step 3 — Intelligence (Mobile 520x608) */
+function drawStep3Mobile(ctx: CanvasRenderingContext2D, progress = 1) {
+  drawMobileChrome(
+    ctx,
+    'intelligence',
+    'Intelligence',
+    'Opportunities & growth gaps diagnosed.',
+  );
+
+  drawCard(ctx, 28, 154, 464, 146);
+  drawText(ctx, 'Performance indicators', 48, 184, { size: 18.5, weight: 700, color: UI.ink });
+
+  const indicators: Array<{ label: string; status: string; tone: Tone }> = [
+    { label: 'Pipeline coverage', status: 'Needs focus', tone: 'progress' },
+    { label: 'Trial activation', status: 'Gap', tone: 'gap' },
+    { label: 'Follow-through', status: 'Steady', tone: 'done' },
+  ];
+  indicators.forEach((item, index) => {
+    const y = 216 + index * 32;
+    const start = 0.04 + index * 0.1;
+    drawWithSlide(ctx, progress, start, start + 0.12, 8, () => {
+      drawText(ctx, item.label, 48, y, { size: 17.5, weight: 600, color: UI.ink });
+      drawPill(ctx, item.status, 344, y - 18, item.tone, 13.5, 25);
+    });
+  });
+
+  drawCard(ctx, 28, 314, 464, 130, progress >= 0.4 ? UI.borderStrong : UI.border);
+  drawText(ctx, 'PRIMARY GROWTH GAP', 48, 344, { size: 14, weight: 700, color: UI.deep });
+  drawWithSlide(ctx, progress, 0.28, 0.42, 10, () => {
+    drawText(ctx, 'Day-3 onboarding handoff', 48, 376, { size: 22, weight: 700, color: UI.ink });
+    drawText(ctx, 'No owner assigned — new trials stall early.', 48, 404, {
+      size: 16.5,
+      weight: 500,
+      color: UI.muted,
+    });
+    drawPill(ctx, 'Needs review', 48, 414, 'review', 13, 24);
+  });
+
+  drawCard(ctx, 28, 458, 464, 122);
+  drawText(ctx, 'Top findings', 48, 488, { size: 18.5, weight: 700, color: UI.ink });
+  drawWithSlide(ctx, progress, 0.56, 0.72, 10, () => {
+    const w1 = drawPill(ctx, 'Gap', 48, 500, 'gap', 13.5, 26);
+    drawText(ctx, 'Unowned onboarding handoff', 48 + w1 + 12, 518, {
+      size: 17,
+      weight: 600,
+      color: UI.ink,
+    });
+  });
+  drawWithSlide(ctx, progress, 0.68, 0.84, 10, () => {
+    const w2 = drawPill(ctx, 'Opportunity', 48, 536, 'opportunity', 13.5, 26);
+    drawText(ctx, 'Re-engage stalled trial cohort', 48 + w2 + 12, 554, {
+      size: 17,
+      weight: 600,
+      color: UI.ink,
+    });
+  });
+
+  ctx.restore();
+}
+
+/** Step 4 — Execute (Desktop) */
+function drawStep4Desktop(ctx: CanvasRenderingContext2D, progress = 1) {
+  drawDesktopChrome(
     ctx,
     'execution',
     'Execution plan',
@@ -678,23 +934,16 @@ function drawStep4(ctx: CanvasRenderingContext2D, progress = 1) {
 
   drawCard(ctx, 56, 208, 912, 64);
   drawText(ctx, 'Plan progress', 80, 234, { size: 13, weight: 600, color: UI.muted });
-  const completedSteps = Math.floor(2 * revealAmount(progress, 0.12, 0.58));
+  const completedSteps = Math.round(2 * revealAmount(progress, 0.08, 0.45));
   drawText(ctx, `${completedSteps} of 4 steps complete`, 80, 256, {
     size: 17,
     weight: 700,
     color: UI.ink,
   });
-  drawProgressBar(
-    ctx,
-    280,
-    236,
-    300,
-    8,
-    0.5 * revealAmount(progress, 0.12, 0.58),
-  );
+  drawProgressBar(ctx, 280, 236, 300, 9, 0.5 * revealAmount(progress, 0.08, 0.45));
   drawText(ctx, 'Next review · this week', 944, 244, {
-    size: 13,
-    weight: 500,
+    size: 13.5,
+    weight: 600,
     color: UI.muted,
     align: 'right',
   });
@@ -745,12 +994,12 @@ function drawStep4(ctx: CanvasRenderingContext2D, progress = 1) {
 
   tasks.forEach((task, index) => {
     const y = 344 + index * 44;
-    const start = 0.14 + index * 0.12;
-    const statusProgress = revealAmount(progress, start + 0.07, start + 0.19);
+    const start = 0.06 + index * 0.1;
+    const statusProgress = revealAmount(progress, start + 0.06, start + 0.18);
     const status = statusProgress >= 1 ? task.status : 'Queued';
     const tone = statusProgress >= 1 ? task.tone : 'muted';
-    drawWithReveal(ctx, progress, start, start + 0.1, () => {
-      drawCheckCircle(ctx, 86, y + 16, 8, task.done && statusProgress >= 1);
+    drawWithSlide(ctx, progress, start, start + 0.1, 8, () => {
+      drawCheckCircle(ctx, 86, y + 16, 8.5, task.done && statusProgress >= 1);
       drawText(ctx, task.title, 106, y + 14, {
         size: 15.5,
         weight: 600,
@@ -765,7 +1014,7 @@ function drawStep4(ctx: CanvasRenderingContext2D, progress = 1) {
     });
   });
 
-  drawWithReveal(ctx, progress, 0.86, 0.96, () => {
+  drawWithSlide(ctx, progress, 0.72, 0.86, 10, () => {
     drawCard(ctx, 56, 536, 600, 60);
     drawText(ctx, 'Outcome tracking', 80, 560, {
       size: 13,
@@ -785,32 +1034,32 @@ function drawStep4(ctx: CanvasRenderingContext2D, progress = 1) {
     });
   });
 
-  drawCard(ctx, 680, 288, 288, 308);
-  drawWithReveal(ctx, progress, 0.56, 0.66, () =>
+  drawCard(ctx, 680, 288, 288, 308, progress >= 0.25 ? UI.borderStrong : UI.border);
+  drawWithSlide(ctx, progress, 0.16, 0.3, 8, () =>
     drawText(ctx, 'Approval required', 704, 320, {
       size: 18,
       weight: 700,
       color: UI.ink,
     }),
   );
-  drawWithReveal(ctx, progress, 0.62, 0.7, () =>
+  drawWithSlide(ctx, progress, 0.22, 0.36, 8, () =>
     drawPill(ctx, 'Human review', 704, 334, 'review'),
   );
-  drawWithReveal(ctx, progress, 0.68, 0.75, () =>
+  drawWithSlide(ctx, progress, 0.28, 0.42, 8, () =>
     drawText(ctx, 'RECOMMENDED NEXT STEP', 704, 378, {
       size: 11.5,
       weight: 700,
       color: UI.deep,
     }),
   );
-  drawWithReveal(ctx, progress, 0.73, 0.8, () =>
+  drawWithSlide(ctx, progress, 0.34, 0.48, 8, () =>
     drawText(ctx, 'Send prospect outreach', 704, 402, {
       size: 19,
       weight: 700,
       color: UI.ink,
     }),
   );
-  drawWithReveal(ctx, progress, 0.77, 0.84, () => {
+  drawWithSlide(ctx, progress, 0.4, 0.54, 8, () => {
     drawText(ctx, 'This will contact prospects.', 704, 424, {
       size: 14.5,
       weight: 500,
@@ -827,7 +1076,7 @@ function drawStep4(ctx: CanvasRenderingContext2D, progress = 1) {
       color: UI.muted,
     });
   });
-  drawWithReveal(ctx, progress, 0.82, 0.89, () => {
+  drawWithSlide(ctx, progress, 0.48, 0.62, 8, () => {
     ctx.strokeStyle = UI.border;
     ctx.lineWidth = 1.2;
     ctx.beginPath();
@@ -841,7 +1090,7 @@ function drawStep4(ctx: CanvasRenderingContext2D, progress = 1) {
       color: UI.faint,
     });
   });
-  drawWithReveal(ctx, progress, 0.86, 0.94, () => {
+  drawWithSlide(ctx, progress, 0.54, 0.7, 8, () => {
     fillRound(ctx, 704, 524, 110, 42, 21, UI.primary);
     drawText(ctx, 'Approve', 759, 551, {
       size: 14,
@@ -857,7 +1106,7 @@ function drawStep4(ctx: CanvasRenderingContext2D, progress = 1) {
       align: 'center',
     });
   });
-  drawWithReveal(ctx, progress, 0.92, 0.98, () =>
+  drawWithSlide(ctx, progress, 0.78, 0.9, 6, () =>
     drawText(ctx, 'No external action has run.', 704, 586, {
       size: 11.5,
       weight: 500,
@@ -868,18 +1117,133 @@ function drawStep4(ctx: CanvasRenderingContext2D, progress = 1) {
   ctx.restore();
 }
 
+/** Step 4 — Execute (Mobile 520x608) */
+function drawStep4Mobile(ctx: CanvasRenderingContext2D, progress = 1) {
+  drawMobileChrome(ctx, 'execution', 'Execution plan', 'Tracked tasks & human approval.');
+
+  drawCard(ctx, 28, 154, 464, 72);
+  const completedSteps = Math.round(2 * revealAmount(progress, 0.08, 0.45));
+  drawText(ctx, `Plan progress · ${completedSteps} of 4 complete`, 48, 184, {
+    size: 17.5,
+    weight: 700,
+    color: UI.ink,
+  });
+  drawProgressBar(ctx, 48, 198, 424, 9, 0.5 * revealAmount(progress, 0.08, 0.45));
+
+  drawCard(ctx, 28, 240, 464, 156);
+  drawText(ctx, 'Prioritised tasks', 48, 270, { size: 18.5, weight: 700, color: UI.ink });
+
+  const tasks: Array<{ title: string; status: string; tone: Tone; done: boolean }> = [
+    { title: 'Assign onboarding owner', status: 'Done', tone: 'done', done: true },
+    { title: 'Draft day-2 check-in', status: 'In progress', tone: 'progress', done: false },
+    { title: 'Send prospect outreach', status: 'Approval', tone: 'review', done: false },
+  ];
+  tasks.forEach((task, index) => {
+    const y = 300 + index * 34;
+    const start = 0.08 + index * 0.1;
+    const statusDone = revealAmount(progress, start + 0.06, start + 0.18) >= 1;
+    drawWithSlide(ctx, progress, start, start + 0.1, 8, () => {
+      drawCheckCircle(ctx, 58, y - 4, 8.5, task.done && statusDone);
+      drawText(ctx, task.title, 76, y + 2, { size: 17, weight: 600, color: UI.ink });
+      drawPill(
+        ctx,
+        statusDone ? task.status : 'Queued',
+        366,
+        y - 16,
+        statusDone ? task.tone : 'muted',
+        13,
+        25,
+      );
+    });
+  });
+
+  drawCard(ctx, 28, 410, 464, 170, progress >= 0.25 ? UI.borderStrong : UI.border);
+  drawWithSlide(ctx, progress, 0.18, 0.34, 10, () => {
+    drawText(ctx, 'APPROVAL REQUIRED', 48, 440, { size: 14, weight: 700, color: UI.deep });
+    drawPill(ctx, 'Human review', 340, 422, 'review', 13, 25);
+    drawText(ctx, 'Send prospect outreach', 48, 474, {
+      size: 21.5,
+      weight: 700,
+      color: UI.ink,
+    });
+    drawText(ctx, 'Paused until you confirm external outreach.', 48, 502, {
+      size: 16.5,
+      weight: 500,
+      color: UI.muted,
+    });
+  });
+  drawWithSlide(ctx, progress, 0.36, 0.56, 8, () => {
+    fillRound(ctx, 48, 520, 148, 42, 21, UI.primary);
+    drawText(ctx, 'Approve', 122, 547, {
+      size: 16,
+      weight: 700,
+      color: UI.ink,
+      align: 'center',
+    });
+    fillRound(ctx, 210, 520, 132, 42, 21, UI.card, UI.borderSlate, 1.5);
+    drawText(ctx, 'Review', 276, 547, {
+      size: 16,
+      weight: 700,
+      color: UI.deep,
+      align: 'center',
+    });
+  });
+
+  ctx.restore();
+}
+
+function drawStep(
+  kind: StepDemoKind,
+  ctx: CanvasRenderingContext2D,
+  progress = 1,
+  layout: StepDemoLayout = 'desktop',
+) {
+  if (layout === 'mobile') {
+    if (kind === 'step1') drawStep1Mobile(ctx, progress);
+    else if (kind === 'step2') drawStep2Mobile(ctx, progress);
+    else if (kind === 'step3') drawStep3Mobile(ctx, progress);
+    else drawStep4Mobile(ctx, progress);
+    return;
+  }
+
+  if (kind === 'step1') drawStep1Desktop(ctx, progress);
+  else if (kind === 'step2') drawStep2Desktop(ctx, progress);
+  else if (kind === 'step3') drawStep3Desktop(ctx, progress);
+  else drawStep4Desktop(ctx, progress);
+}
+
 export const stepDrawers: Record<
   StepDemoKind,
   {
     draw: (ctx: CanvasRenderingContext2D) => void;
-    drawAtProgress: (ctx: CanvasRenderingContext2D, progress: number) => void;
+    drawAtProgress: (
+      ctx: CanvasRenderingContext2D,
+      progress: number,
+      layout?: StepDemoLayout,
+    ) => void;
     cardBg: string;
   }
 > = {
-  step1: { draw: drawStep1, drawAtProgress: drawStep1, cardBg: '#14b5a5' },
-  step2: { draw: drawStep2, drawAtProgress: drawStep2, cardBg: '#b4ede7' },
-  step3: { draw: drawStep3, drawAtProgress: drawStep3, cardBg: '#1b7068' },
-  step4: { draw: drawStep4, drawAtProgress: drawStep4, cardBg: '#8cb8bf' },
+  step1: {
+    draw: (ctx) => drawStep('step1', ctx, 1, 'desktop'),
+    drawAtProgress: (ctx, p, layout = 'desktop') => drawStep('step1', ctx, p, layout),
+    cardBg: '#14b5a5',
+  },
+  step2: {
+    draw: (ctx) => drawStep('step2', ctx, 1, 'desktop'),
+    drawAtProgress: (ctx, p, layout = 'desktop') => drawStep('step2', ctx, p, layout),
+    cardBg: '#b4ede7',
+  },
+  step3: {
+    draw: (ctx) => drawStep('step3', ctx, 1, 'desktop'),
+    drawAtProgress: (ctx, p, layout = 'desktop') => drawStep('step3', ctx, p, layout),
+    cardBg: '#1b7068',
+  },
+  step4: {
+    draw: (ctx) => drawStep('step4', ctx, 1, 'desktop'),
+    drawAtProgress: (ctx, p, layout = 'desktop') => drawStep('step4', ctx, p, layout),
+    cardBg: '#8cb8bf',
+  },
 };
 
 export { PANEL_WIDTH, PANEL_HEIGHT };

@@ -1,7 +1,13 @@
 'use client';
 
 import { lazy, Suspense, useCallback, useRef } from 'react';
-import { useInView, useQualityTier, useReducedMotion, useWebGLSupport } from '@/lib/hooks';
+import {
+  useInView,
+  useMinWidth,
+  useQualityTier,
+  useReducedMotion,
+  useWebGLSupport,
+} from '@/lib/hooks';
 import { SceneBoundary } from './SceneBoundary';
 import { StepDemoPoster } from './StepDemoPoster';
 import { stepDrawers, type StepDemoKind } from '@/three/stepScenes';
@@ -25,18 +31,20 @@ export function ProductDemoFrame({ kind }: { kind: StepDemoKind }) {
   const reduced = useReducedMotion();
   const webgl = useWebGLSupport();
   const tier = useQualityTier();
+  const wide = useMinWidth(640);
   const elapsed = useRef(0);
   const onElapsedChange = useCallback((value: number) => {
     elapsed.current = value;
   }, []);
   const cardBg = stepDrawers[kind].cardBg;
+  const layout = wide ? 'desktop' : 'mobile';
 
   return (
     <figure className="m-0">
       <div
         ref={mountRef}
         style={{ backgroundColor: cardBg }}
-        className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl"
+        className="relative h-[376px] w-full overflow-hidden rounded-2xl sm:h-auto sm:aspect-[16/10]"
         aria-label={CAPTIONS[kind]}
       >
         <div ref={playRef} className="absolute inset-0">
@@ -47,6 +55,7 @@ export function ProductDemoFrame({ kind }: { kind: StepDemoKind }) {
                   kind={kind}
                   active={isPlaying}
                   tier={tier}
+                  layout={layout}
                   initialElapsed={elapsed.current}
                   onElapsedChange={onElapsedChange}
                 />

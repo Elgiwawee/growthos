@@ -69,28 +69,31 @@ function AudienceCardBody({
 }) {
   const Icon = iconMap[item.id as keyof typeof iconMap];
   return (
-    <>
+    <div className="flex h-full flex-col justify-between">
       <div>
         <div className="flex items-center justify-between">
           <Icon className="h-5 w-5" aria-hidden="true" />
           <span className="font-mono text-xs font-semibold">0{item.index + 1}</span>
         </div>
-        <h3 className="mt-4 text-xl font-bold">{item.label}</h3>
+        <h3 className="mt-3 text-xl font-bold sm:mt-4 sm:text-2xl">{item.label}</h3>
         {(detailed || compact) && (
-          <p className="mt-2 text-sm font-semibold leading-snug opacity-90">{item.headline}</p>
+          <p className="mt-2 text-[13.5px] font-semibold leading-snug opacity-95 sm:text-sm">
+            {item.headline}
+          </p>
         )}
         {!compact && (
-          <>
-            <p className="mt-2 text-sm leading-relaxed opacity-90">{item.summary}</p>
-            <ul className="mt-4 space-y-1.5 border-t border-current/15 pt-3 text-xs font-semibold">
-              {item.points.map((point) => (
-                <li key={point}>• {point}</li>
-              ))}
-            </ul>
-          </>
+          <p className="mt-2 text-[13px] leading-relaxed opacity-90 sm:text-sm">{item.summary}</p>
         )}
       </div>
-    </>
+
+      {!compact && (
+        <ul className="mt-3 space-y-1.5 border-t border-current/15 pt-3 text-xs font-semibold">
+          {item.points.map((point) => (
+            <li key={point}>• {point}</li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -99,11 +102,13 @@ function AudienceStaticFallback({
   reduced,
   dragging,
   dragOffset,
+  onSelect,
 }: {
   activeIndex: number;
   reduced: boolean;
   dragging: boolean;
   dragOffset: number;
+  onSelect: (index: number) => void;
 }) {
   return (
     <div className="relative mx-auto h-full w-full max-w-[960px]">
@@ -111,9 +116,9 @@ function AudienceStaticFallback({
         const selected = index === activeIndex;
         const slot = (index - activeIndex + AUDIENCE_ITEMS.length + 1) % AUDIENCE_ITEMS.length;
         const left = [
-          'calc(50% - min(42%, 280px) - 18%)',
-          'calc(50% - min(42%, 280px))',
-          'calc(50% - min(42%, 280px) + 18%)',
+          'calc(50% - min(42%, 270px) - 17%)',
+          'calc(50% - min(42%, 270px))',
+          'calc(50% - min(42%, 270px) + 17%)',
         ][slot];
         if (!left) return null;
 
@@ -121,23 +126,24 @@ function AudienceStaticFallback({
           <motion.article
             key={item.id}
             initial={false}
+            onClick={() => onSelect(item.index)}
             animate={{
               left,
-              top: selected ? 0 : 20,
+              top: selected ? 4 : 22,
               rotate: (slot - 1) * 7,
               x: dragOffset,
               y: selected ? -4 : 0,
-              scale: selected ? 1 : 0.96,
-              opacity: selected ? 1 : 0.85,
+              scale: selected ? 1 : 0.94,
+              opacity: selected ? 1 : 0.88,
             }}
-            transition={{ duration: dragging || reduced ? 0 : 0.65, ease: 'easeInOut' }}
+            transition={{ duration: dragging || reduced ? 0 : 0.55, ease: 'easeOut' }}
             style={{
               backgroundColor: item.color,
-              width: 'min(84%, 560px)',
-              height: 'min(400px, calc(100% - 12px))',
+              width: 'min(84%, 540px)',
+              height: 'min(410px, calc(100% - 20px))',
               zIndex: selected ? 10 : slot + 1,
             }}
-            className={`absolute rounded-3xl border p-5 text-left sm:p-6 ${
+            className={`absolute cursor-pointer rounded-3xl border p-5 text-left shadow-md sm:p-6 ${
               item.darkText
                 ? 'border-[#0f2322]/20 text-[#0f2322]'
                 : 'border-white/25 text-[#f4fbfa]'
@@ -198,7 +204,7 @@ export function AudienceSection() {
           onPointerUp={fan.onPointerUp}
           onPointerCancel={fan.onPointerCancel}
           onWheel={fan.onWheel}
-          className={`mt-8 h-[380px] w-full touch-pan-y select-none rounded-3xl cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f2322] focus-visible:ring-offset-2 focus-visible:ring-offset-[#b4ede7] sm:h-[440px]`}
+          className="mt-8 h-[418px] w-full touch-pan-y select-none overflow-hidden rounded-3xl py-2 cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f2322] focus-visible:ring-offset-2 focus-visible:ring-offset-[#b4ede7] sm:h-[460px] lg:h-[510px]"
         >
           {show3D ? (
             <SceneBoundary
@@ -208,6 +214,7 @@ export function AudienceSection() {
                   reduced={reduced}
                   dragging={fan.dragging}
                   dragOffset={fan.dragOffset}
+                  onSelect={fan.selectIndex}
                 />
               }
             >
@@ -218,6 +225,7 @@ export function AudienceSection() {
                     reduced={reduced}
                     dragging={fan.dragging}
                     dragOffset={fan.dragOffset}
+                    onSelect={fan.selectIndex}
                   />
                 }
               >
@@ -238,22 +246,23 @@ export function AudienceSection() {
               reduced={reduced}
               dragging={fan.dragging}
               dragOffset={fan.dragOffset}
+              onSelect={fan.selectIndex}
             />
           )}
         </div>
 
         {/* Clean minimal centered switcher */}
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+        <div className="mt-5 flex items-center justify-center gap-2 sm:gap-3">
           <button
             type="button"
             aria-label="Previous audience panel"
             onClick={() => fan.selectIndex(activeIndex - 1)}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#0f2322]/20 bg-white/55 text-[#0f2322] transition hover:bg-white"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#0f2322]/20 bg-white/55 text-[#0f2322] transition hover:bg-white sm:h-11 sm:w-11"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
 
-          <div className="flex flex-wrap justify-center gap-2">
+          <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2">
             {AUDIENCE_ITEMS.map((item) => {
               const isSelected = item.index === activeIndex;
               return (
@@ -263,7 +272,7 @@ export function AudienceSection() {
                   aria-pressed={isSelected}
                   onClick={() => fan.selectIndex(item.index)}
                   style={{ backgroundColor: isSelected ? item.color : undefined }}
-                  className={`min-h-11 rounded-full border px-4 py-1.5 text-xs font-bold transition ${
+                  className={`min-h-10 rounded-full border px-3 py-1.5 text-xs font-bold transition sm:min-h-11 sm:px-4 ${
                     isSelected
                       ? item.darkText
                         ? 'border-[#0f2322] text-[#0f2322] shadow-sm'
@@ -281,7 +290,7 @@ export function AudienceSection() {
             type="button"
             aria-label="Next audience panel"
             onClick={() => fan.selectIndex(activeIndex + 1)}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#0f2322]/20 bg-white/55 text-[#0f2322] transition hover:bg-white"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#0f2322]/20 bg-white/55 text-[#0f2322] transition hover:bg-white sm:h-11 sm:w-11"
           >
             <ChevronRight className="h-4 w-4" />
           </button>

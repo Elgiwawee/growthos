@@ -6,24 +6,30 @@ import * as THREE from 'three';
 import type { QualityTier } from '@/lib/hooks';
 import {
   getStepLoopProgress,
+  MOBILE_PANEL_HEIGHT,
+  MOBILE_PANEL_WIDTH,
   PANEL_HEIGHT,
   PANEL_WIDTH,
   stepDrawers,
   type StepDemoKind,
+  type StepDemoLayout,
 } from './stepScenes';
 
-const WALKTHROUGH_PLAYBACK_SPEED = 1.25;
+const WALKTHROUGH_PLAYBACK_SPEED = 1.15;
 
 function useSceneCanvasTexture(
-  painter: (ctx: CanvasRenderingContext2D, progress: number) => void,
-  width: number,
-  height: number,
+  painter: (ctx: CanvasRenderingContext2D, progress: number, layout: StepDemoLayout) => void,
+  pixelWidth: number,
+  pixelHeight: number,
+  logicalWidth: number,
+  logicalHeight: number,
+  layout: StepDemoLayout,
   initialProgress: number,
 ) {
   const bundle = useMemo(() => {
     const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
     const ctx = canvas.getContext('2d');
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
@@ -33,12 +39,12 @@ function useSceneCanvasTexture(
     texture.generateMipmaps = false;
 
     if (ctx) {
-      ctx.setTransform(width / PANEL_WIDTH, 0, 0, height / PANEL_HEIGHT, 0, 0);
-      painter(ctx, initialProgress);
+      ctx.setTransform(pixelWidth / logicalWidth, 0, 0, pixelHeight / logicalHeight, 0, 0);
+      painter(ctx, initialProgress, layout);
       texture.needsUpdate = true;
     }
     return { canvas, ctx, texture };
-  }, [height, initialProgress, painter, width]);
+  }, [initialProgress, layout, logicalHeight, logicalWidth, painter, pixelHeight, pixelWidth]);
 
   useEffect(() => {
     return () => {
@@ -50,63 +56,71 @@ function useSceneCanvasTexture(
 }
 
 /**
- * The UI remains one straight, front-facing surface. Its canvas texture is
- * repainted only while visible, so interaction sequences pause cleanly offscreen.
+ * Responsive product surface rendered smoothly at 60fps when visible.
+ * Uses a dedicated mobile composition below 640px so text remains crisp and readable.
  */
-function StraightProductStage({
+function ProductStage({
   kind,
   active,
+  layout,
   textureWidth,
   textureHeight,
+  logicalWidth,
+  logicalHeight,
   initialElapsed,
   onElapsedChange,
 }: {
   kind: StepDemoKind;
   active: boolean;
+  layout: StepDemoLayout;
   textureWidth: number;
   textureHeight: number;
+  logicalWidth: number;
+  logicalHeight: number;
   initialElapsed: number;
   onElapsedChange: (elapsed: number) => void;
 }) {
   const config = stepDrawers[kind];
-  const invalidate = useThree((state) => state.invalidate);
+  const viewport = useThree((state) => state.viewport);
+  const meshRef = useRef<THREE.Mesh>(null);
   const elapsed = useRef(initialElapsed);
 
   const bundle = useSceneCanvasTexture(
     config.drawAtProgress,
     textureWidth,
     textureHeight,
+    logicalWidth,
+    logicalHeight,
+    layout,
     getStepLoopProgress(initialElapsed),
   );
-
-  useEffect(() => {
-    if (!active) return;
-
-    let timer: number;
-    const requestFrame = () => {
-      timer = window.setTimeout(() => {
-        invalidate();
-        requestFrame();
-      }, 1000 / 30);
-    };
-
-    invalidate();
-    requestFrame();
-    return () => window.clearTimeout(timer);
-  }, [active, invalidate]);
 
   useFrame((_, delta) => {
     if (!active || !bundle.ctx) return;
 
     elapsed.current += Math.min(delta, 0.05) * WALKTHROUGH_PLAYBACK_SPEED;
-    config.drawAtProgress(bundle.ctx, getStepLoopProgress(elapsed.current));
+    const progress = getStepLoopProgress(elapsed.current);
+    config.drawAtProgress(bundle.ctx, progress, layout);
     bundle.texture.needsUpdate = true;
     onElapsedChange(elapsed.current);
+
+    if (meshRef.current) {
+      // Subtle breathing depth motion without tilting text enough to blur
+      const pulse = Math.sin(elapsed.current * 1.6);
+      meshRef.current.rotation.y = pulse * 0.012;
+      meshRef.current.rotation.x = Math.cos(elapsed.current * 1.2) * 0.008;
+    }
   });
 
+  const aspect = logicalWidth / logicalHeight;
+  const maxW = viewport.width * 0.99;
+  const maxH = viewport.height * 0.99;
+  const planeWidth = Math.min(maxW, maxH * aspect);
+  const planeHeight = planeWidth / aspect;
+
   return (
-    <mesh>
-      <planeGeometry args={[5.44, 3.4]} />
+    <mesh ref={meshRef}>
+      <planeGeometry args={[planeWidth, planeHeight]} />
       <meshBasicMaterial map={bundle.texture} toneMapped={false} transparent />
     </mesh>
   );
@@ -116,35 +130,42 @@ export default function StepDemoCanvas({
   kind,
   active,
   tier,
+  layout,
   initialElapsed,
   onElapsedChange,
 }: {
   kind: StepDemoKind;
   active: boolean;
   tier: QualityTier;
+  layout: StepDemoLayout;
   initialElapsed: number;
   onElapsedChange: (elapsed: number) => void;
 }) {
   const cardBg = stepDrawers[kind].cardBg;
-  const textureWidth = tier === 'low' ? 768 : 1024;
-  const textureHeight = Math.round(textureWidth * (PANEL_HEIGHT / PANEL_WIDTH));
+  const isMobile = layout === 'mobile';
+  const logicalWidth = isMobile ? MOBILE_PANEL_WIDTH : PANEL_WIDTH;
+  const logicalHeight = isMobile ? MOBILE_PANEL_HEIGHT : PANEL_HEIGHT;
+  const textureWidth = isMobile ? (tier === 'low' ? 640 : 840) : tier === 'low' ? 880 : 1280;
+  const textureHeight = Math.round(textureWidth * (logicalHeight / logicalWidth));
 
   return (
     <Canvas
-      frameloop="demand"
-      dpr={tier === 'low' ? 1 : [1, 1.75]}
-      // A low field of view keeps the surface rectangular and free of wide-angle distortion.
-      camera={{ position: [0, 0, 9.9], fov: 22 }}
+      frameloop={active ? 'always' : 'never'}
+      dpr={tier === 'low' ? 1 : [1, 2]}
+      camera={{ position: [0, 0, 9.5], fov: 22 }}
       gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
       style={{ background: cardBg }}
       aria-hidden="true"
     >
       <color attach="background" args={[cardBg]} />
-      <StraightProductStage
+      <ProductStage
         kind={kind}
         active={active}
+        layout={layout}
         textureWidth={textureWidth}
         textureHeight={textureHeight}
+        logicalWidth={logicalWidth}
+        logicalHeight={logicalHeight}
         initialElapsed={initialElapsed}
         onElapsedChange={onElapsedChange}
       />

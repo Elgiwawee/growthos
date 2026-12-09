@@ -80,74 +80,89 @@ const iconMap = {
   growth: TrendingUp,
 } as const;
 
-const FAN_POSITIONS = [
-  { left: '0%', top: 32, rotation: -11 },
-  { left: '22%', top: 0, rotation: -4 },
-  { left: '47%', top: 0, rotation: 4 },
-  { left: '70%', top: 32, rotation: 11 },
-];
+const FAN_MOBILE_SLOTS: Record<
+  number,
+  { left: string; top: number; rotation: number; scale: number; zIndex: number; opacity: number }
+> = {
+  0: { left: 'calc(50% - min(34vw, 130px))', top: 0, rotation: 0, scale: 1.02, zIndex: 20, opacity: 1 },
+  1: { left: 'calc(50% - min(34vw, 130px) + 36%)', top: 18, rotation: 7, scale: 0.91, zIndex: 12, opacity: 0.92 },
+  2: { left: 'calc(50% - min(34vw, 130px) + 12%)', top: 34, rotation: 11, scale: 0.82, zIndex: 5, opacity: 0.68 },
+  3: { left: 'calc(50% - min(34vw, 130px) - 36%)', top: 18, rotation: -7, scale: 0.91, zIndex: 12, opacity: 0.92 },
+};
 
 function FanStaticFallback({
   selectedIndex,
   reduced,
   dragging,
   dragOffset,
+  onSelect,
 }: {
   selectedIndex: number;
   reduced: boolean;
   dragging: boolean;
   dragOffset: number;
+  onSelect: (index: number) => void;
 }) {
   return (
     <div
       aria-hidden="true"
-      className="relative mx-auto h-full w-full max-w-[850px]"
+      className="relative mx-auto h-full w-full max-w-[920px]"
     >
       {FAN_ITEMS.map((item, index) => {
         const selected = index === selectedIndex;
         const Icon = iconMap[item.id as keyof typeof iconMap];
-        const slot = (index - selectedIndex + FAN_ITEMS.length + 1) % FAN_ITEMS.length;
-        const position = FAN_POSITIONS[slot];
-        if (!position) return null;
+        const rel = (index - selectedIndex + FAN_ITEMS.length) % FAN_ITEMS.length;
+        const pos = FAN_MOBILE_SLOTS[rel];
+        if (!pos) return null;
 
         return (
           <motion.article
             key={item.id}
             initial={false}
+            onClick={() => onSelect(item.index)}
             animate={{
-              left: position.left,
-              top: position.top,
-              rotate: position.rotation,
+              left: pos.left,
+              top: pos.top,
+              rotate: pos.rotation,
               x: dragOffset,
-              y: selected ? -8 : 0,
-              scale: selected ? 1.04 : 0.96,
-              opacity: selected ? 1 : 0.92,
+              scale: pos.scale,
+              opacity: pos.opacity,
             }}
-            transition={{ duration: dragging || reduced ? 0 : 0.65, ease: 'easeInOut' }}
+            transition={{ duration: dragging || reduced ? 0 : 0.55, ease: 'easeOut' }}
             style={{
               backgroundColor: item.color,
-              width: 'clamp(84px, 24vw, 220px)',
-              height: 'clamp(150px, 27vw, 220px)',
-              zIndex: selected ? 10 : slot + 1,
+              width: 'min(68vw, 260px)',
+              height: 'min(290px, calc(100% - 24px))',
+              zIndex: pos.zIndex,
             }}
-            className={`absolute flex flex-col justify-between rounded-2xl border p-2.5 text-left shadow-sm sm:rounded-3xl sm:p-5 ${
+            className={`absolute flex cursor-pointer flex-col justify-between rounded-3xl border p-5 text-left shadow-md ${
               item.darkText
                 ? 'border-[#0f2322]/20 text-[#0f2322]'
                 : 'border-white/25 text-[#f4fbfa]'
             } ${selected ? 'ring-2 ring-[#0f2322]' : ''}`}
           >
-            <span className="font-mono text-[8px] font-bold uppercase tracking-[0.12em] opacity-80 sm:text-[11px] sm:tracking-[0.16em]">
+            <span className="inline-flex w-fit rounded-full border border-current/20 bg-white/20 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em]">
               0{item.index + 1} · {item.badge}
             </span>
             <div>
-              <h3 className="text-[clamp(0.65rem,2.7vw,1.25rem)] font-bold leading-tight sm:text-xl">
+              <h3 className="text-xl font-bold leading-tight sm:text-2xl">
                 {item.title}
               </h3>
-              <p className="mt-1 hidden text-xs leading-snug opacity-85 sm:block">
+              <p className="mt-1.5 text-xs leading-snug opacity-90 sm:text-sm">
                 {item.subtitle}
               </p>
+              {selected && (
+                <ul className="mt-3 space-y-1 border-t border-current/15 pt-2.5 text-[11px] font-semibold">
+                  {item.highlights.map((hl) => (
+                    <li key={hl}>• {hl}</li>
+                  ))}
+                </ul>
+              )}
             </div>
-            <Icon className="h-4 w-4 opacity-90 sm:h-6 sm:w-6" aria-hidden="true" />
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold opacity-85">{item.footnote}</span>
+              <Icon className="h-5 w-5 shrink-0 opacity-90" aria-hidden="true" />
+            </div>
           </motion.article>
         );
       })}
@@ -205,8 +220,8 @@ export function FourPanelFanSection() {
           onPointerUp={fan.onPointerUp}
           onPointerCancel={fan.onPointerCancel}
           onWheel={fan.onWheel}
-          className={`mt-8 w-full touch-pan-y select-none rounded-3xl cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f2322] focus-visible:ring-offset-2 focus-visible:ring-offset-[#b4ede7] ${
-            show3D ? 'h-[320px] sm:h-[400px] lg:h-[440px]' : 'h-[274px] sm:h-[310px]'
+          className={`mt-8 w-full touch-pan-y select-none overflow-hidden rounded-3xl py-2 cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f2322] focus-visible:ring-offset-2 focus-visible:ring-offset-[#b4ede7] ${
+            show3D ? 'h-[360px] sm:h-[440px] lg:h-[520px] xl:h-[540px]' : 'h-[316px] sm:h-[330px]'
           }`}
         >
           {show3D ? (
@@ -217,6 +232,7 @@ export function FourPanelFanSection() {
                   reduced={reduced}
                   dragging={fan.dragging}
                   dragOffset={fan.dragOffset}
+                  onSelect={fan.selectIndex}
                 />
               }
             >
@@ -227,6 +243,7 @@ export function FourPanelFanSection() {
                     reduced={reduced}
                     dragging={fan.dragging}
                     dragOffset={fan.dragOffset}
+                    onSelect={fan.selectIndex}
                   />
                 }
               >
@@ -237,6 +254,7 @@ export function FourPanelFanSection() {
                   selectedIndex={activeIndex}
                   dragOffsetRef={fan.dragOffsetRef}
                   dragging={fan.dragging}
+                  onSelect={fan.selectIndex}
                 />
               </Suspense>
             </SceneBoundary>
@@ -246,6 +264,7 @@ export function FourPanelFanSection() {
               reduced={reduced}
               dragging={fan.dragging}
               dragOffset={fan.dragOffset}
+              onSelect={fan.selectIndex}
             />
           )}
         </div>

@@ -19,77 +19,93 @@ export interface FanPanelItem {
   badge: string;
 }
 
+function wrapCanvasLines(
+  ctx: CanvasRenderingContext2D,
+  value: string,
+  maxWidth: number,
+): string[] {
+  const words = value.split(' ');
+  const lines: string[] = [];
+  let current = '';
+  for (const word of words) {
+    const candidate = (current + ' ' + word).trim();
+    if (!current || ctx.measureText(candidate).width <= maxWidth) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = word;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
 function createFanCardTexture(item: FanPanelItem): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 660;
+  canvas.width = 640;
+  canvas.height = 820;
   const ctx = canvas.getContext('2d');
 
   if (ctx) {
-    const fg = item.darkText ? '#0f2322' : '#f4fbfa';
-    const sub = item.darkText ? '#1a423e' : '#d5f3ef';
-    const borderCol = item.darkText ? 'rgba(15, 35, 34, 0.22)' : 'rgba(244, 251, 250, 0.28)';
-    const badgeBg = item.darkText ? 'rgba(255, 255, 255, 0.45)' : 'rgba(255, 255, 255, 0.14)';
+    ctx.scale(640 / 512, 820 / 656);
 
-    fillRound(ctx, 2, 2, 508, 656, 40, item.color, borderCol, 4);
+    const fg = item.darkText ? '#0f2322' : '#f4fbfa';
+    const sub = item.darkText ? '#163b38' : '#daf5f1';
+    const borderCol = item.darkText ? 'rgba(15, 35, 34, 0.22)' : 'rgba(244, 251, 250, 0.3)';
+    const badgeBg = item.darkText ? 'rgba(255, 255, 255, 0.5)' : 'rgba(255, 255, 255, 0.15)';
+
+    fillRound(ctx, 2, 2, 508, 652, 38, item.color, borderCol, 3.5);
 
     // Top badge
-    fillRound(ctx, 36, 40, 190, 42, 21, badgeBg, borderCol, 1.5);
-    drawText(ctx, `0${item.index + 1} · ${item.badge.toUpperCase()}`, 55, 67, {
+    fillRound(ctx, 36, 38, 198, 42, 21, badgeBg, borderCol, 1.5);
+    drawText(ctx, `0${item.index + 1} · ${item.badge.toUpperCase()}`, 54, 65, {
       size: 18,
       weight: 700,
       color: fg,
     });
 
-    // Title
-    const tWords = item.title.split(' ');
-    let t1 = '';
-    let t2 = '';
-    for (const w of tWords) {
-      if ((t1 + ' ' + w).trim().length <= 16) t1 = (t1 + ' ' + w).trim();
-      else t2 = (t2 + ' ' + w).trim();
-    }
-    drawText(ctx, t1, 36, 158, { size: 52, weight: 700, color: fg });
-    if (t2) drawText(ctx, t2, 36, 212, { size: 52, weight: 700, color: fg });
+    // Title wrapped accurately with measureText
+    ctx.font = '700 48px Inter, "Segoe UI", system-ui, -apple-system, sans-serif';
+    const titleLines = wrapCanvasLines(ctx, item.title, 440).slice(0, 2);
+    titleLines.forEach((line, idx) => {
+      drawText(ctx, line, 36, 152 + idx * 54, { size: 48, weight: 700, color: fg });
+    });
 
-    // Subtitle
-    const sWords = item.subtitle.split(' ');
-    let s1 = '';
-    let s2 = '';
-    for (const w of sWords) {
-      if ((s1 + ' ' + w).trim().length <= 27) s1 = (s1 + ' ' + w).trim();
-      else s2 = (s2 + ' ' + w).trim();
-    }
-    drawText(ctx, s1, 36, 286, { size: 29, weight: 500, color: sub });
-    if (s2) drawText(ctx, s2, 36, 320, { size: 29, weight: 500, color: sub });
+    // Subtitle wrapped accurately
+    ctx.font = '500 27px Inter, "Segoe UI", system-ui, -apple-system, sans-serif';
+    const subBaseY = titleLines.length > 1 ? 268 : 232;
+    const subLines = wrapCanvasLines(ctx, item.subtitle, 440).slice(0, 2);
+    subLines.forEach((line, idx) => {
+      drawText(ctx, line, 36, subBaseY + idx * 34, { size: 27, weight: 500, color: sub });
+    });
 
     // Divider
     ctx.beginPath();
-    ctx.moveTo(36, 354);
-    ctx.lineTo(476, 354);
+    ctx.moveTo(36, 346);
+    ctx.lineTo(476, 346);
     ctx.strokeStyle = borderCol;
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
     // Capability lines
     item.highlights.slice(0, 3).forEach((highlight, index) => {
-      const rowY = 408 + index * 48;
+      const rowY = 402 + index * 52;
       ctx.beginPath();
-      ctx.arc(48, rowY - 8, 9, 0, Math.PI * 2);
+      ctx.arc(48, rowY - 8, 10, 0, Math.PI * 2);
       ctx.fillStyle = badgeBg;
       ctx.fill();
       ctx.strokeStyle = borderCol;
       ctx.lineWidth = 1.5;
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(48, rowY - 8, 3.2, 0, Math.PI * 2);
+      ctx.arc(48, rowY - 8, 3.6, 0, Math.PI * 2);
       ctx.fillStyle = fg;
       ctx.fill();
-      drawText(ctx, highlight, 70, rowY, { size: 24, weight: 500, color: fg });
+      drawText(ctx, highlight, 72, rowY, { size: 25, weight: 600, color: fg });
     });
 
-    // Honest footer line
-    drawText(ctx, item.footnote, 36, 604, { size: 20, weight: 600, color: sub });
+    // Footer line
+    drawText(ctx, item.footnote, 36, 606, { size: 20, weight: 600, color: sub });
   }
 
   const texture = new THREE.CanvasTexture(canvas);
@@ -106,11 +122,13 @@ function FanCard({
   selectedIndex,
   slotOffset,
   dragOffsetRef,
+  onSelect,
 }: {
   item: FanPanelItem;
   selectedIndex: number;
   slotOffset: number;
   dragOffsetRef: MutableRefObject<number>;
+  onSelect?: (index: number) => void;
 }) {
   const groupRef = useRef<THREE.Group>(null);
   const initialized = useRef(false);
@@ -123,33 +141,30 @@ function FanCard({
   }, [texture]);
 
   const isSelected = selectedIndex === item.index;
-  const spread = 2.02;
+  const spread = 2.18;
   const targetX = slotOffset * spread;
-  const arcDrop = Math.abs(slotOffset) ** 2 * 0.075;
-  const targetY = -arcDrop + (isSelected ? 0.12 : 0);
-  const targetZ = isSelected ? 0.26 : 0;
-  const targetRotZ = -slotOffset * 0.06;
-  const targetRotY = -slotOffset * 0.025;
-  const targetScale = isSelected ? 1.04 : 1;
+  const arcDrop = Math.abs(slotOffset) ** 2 * 0.085;
+  const targetY = -arcDrop + (isSelected ? 0.14 : 0);
+  const targetZ = isSelected ? 0.34 : 0;
+  const targetRotZ = -slotOffset * 0.065;
+  const targetRotY = -slotOffset * 0.032;
+  const targetScale = isSelected ? 1.05 : 0.99;
 
   useFrame((_, delta) => {
     const group = groupRef.current;
     if (!group) return;
 
+    const goalX = targetX + dragOffsetRef.current * 1.25;
     if (!initialized.current) {
-      group.position.set(targetX, targetY, targetZ);
+      group.position.set(goalX, targetY, targetZ);
       group.rotation.set(0, targetRotY, targetRotZ);
       group.scale.setScalar(targetScale);
       initialized.current = true;
       return;
     }
 
-    const damp = 1 - Math.exp(-delta * 7.5);
-    group.position.x = THREE.MathUtils.lerp(
-      group.position.x,
-      targetX + dragOffsetRef.current * 1.2,
-      damp,
-    );
+    const damp = 1 - Math.exp(-delta * 8);
+    group.position.x = THREE.MathUtils.lerp(group.position.x, goalX, damp);
     group.position.y = THREE.MathUtils.lerp(group.position.y, targetY, damp);
     group.position.z = THREE.MathUtils.lerp(group.position.z, targetZ, damp);
     group.rotation.z = THREE.MathUtils.lerp(group.rotation.z, targetRotZ, damp);
@@ -158,13 +173,23 @@ function FanCard({
   });
 
   return (
-    <group ref={groupRef}>
-      <mesh position={[0, 0, -0.05]}>
-        <boxGeometry args={[1.9, 2.45, 0.08]} />
-        <meshStandardMaterial color={item.color} roughness={0.45} metalness={0.05} />
-      </mesh>
+    <group
+      ref={groupRef}
+      onClick={(event) => {
+        event.stopPropagation();
+        if (Math.abs(dragOffsetRef.current) < 0.05) {
+          onSelect?.(item.index);
+        }
+      }}
+      onPointerOver={() => {
+        document.body.style.cursor = 'pointer';
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = 'auto';
+      }}
+    >
       <mesh position={[0, 0, 0]}>
-        <planeGeometry args={[1.88, 2.42]} />
+        <planeGeometry args={[2.14, 2.74]} />
         <meshBasicMaterial map={texture} toneMapped={false} transparent />
       </mesh>
     </group>
@@ -175,13 +200,15 @@ function FanStage({
   items,
   selectedIndex,
   dragOffsetRef,
+  onSelect,
 }: {
   items: FanPanelItem[];
   selectedIndex: number;
   dragOffsetRef: MutableRefObject<number>;
+  onSelect?: (index: number) => void;
 }) {
   const viewport = useThree((state) => state.viewport);
-  const scale = Math.min(1.08, Math.max(0.5, (viewport.width - 0.4) / 8.9));
+  const scale = Math.min(1.08, Math.max(0.58, (viewport.width - 0.24) / 8.75));
 
   return (
     <group scale={scale}>
@@ -194,6 +221,7 @@ function FanStage({
             selectedIndex={selectedIndex}
             slotOffset={slot - 1.5}
             dragOffsetRef={dragOffsetRef}
+            onSelect={onSelect}
           />
         );
       })}
@@ -202,8 +230,7 @@ function FanStage({
 }
 
 /**
- * Paints a short burst of frames whenever the focused pillar changes.
- * Outside that burst the scene stays idle, so the fan costs almost nothing.
+ * Paints frames cleanly until the curved fan finishes easing into its new position.
  */
 function FanAnimationDriver({
   active,
@@ -222,7 +249,7 @@ function FanAnimationDriver({
     const start = performance.now();
     const tick = () => {
       invalidate();
-      if (performance.now() - start < 850) frame = requestAnimationFrame(tick);
+      if (performance.now() - start < 1100) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
@@ -238,6 +265,7 @@ export default function Fan3DScene({
   selectedIndex,
   dragOffsetRef,
   dragging,
+  onSelect,
 }: {
   active: boolean;
   tier: QualityTier;
@@ -245,21 +273,26 @@ export default function Fan3DScene({
   selectedIndex: number;
   dragOffsetRef: MutableRefObject<number>;
   dragging: boolean;
+  onSelect?: (index: number) => void;
 }) {
   return (
     <Canvas
       frameloop={active ? (dragging ? 'always' : 'demand') : 'never'}
-      dpr={tier === 'low' ? 1 : [1, 1.75]}
-      camera={{ position: [0, 0, 6.9], fov: 28 }}
+      dpr={tier === 'low' ? 1 : [1, 2]}
+      camera={{ position: [0, 0, 6.4], fov: 28 }}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
       style={{ background: 'transparent' }}
       aria-hidden="true"
     >
-      <color attach="background" args={['#b4ede7']} />
-      <ambientLight intensity={1.15} />
+      <ambientLight intensity={1.18} />
       <directionalLight position={[4, 6, 8]} intensity={0.75} color="#ffffff" />
       <FanAnimationDriver active={active} selectedIndex={selectedIndex} dragging={dragging} />
-      <FanStage items={items} selectedIndex={selectedIndex} dragOffsetRef={dragOffsetRef} />
+      <FanStage
+        items={items}
+        selectedIndex={selectedIndex}
+        dragOffsetRef={dragOffsetRef}
+        onSelect={onSelect}
+      />
     </Canvas>
   );
 }

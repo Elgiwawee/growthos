@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, FileSpreadsheet, FileText } from 'lucide-react';
-import { AnimatedDotPattern } from './AnimatedDotPattern';
+import { GridWaveDots } from './GridWaveDots';
 import {
   useInView,
   useMinWidth,
@@ -57,16 +57,16 @@ const PROMPT_EXAMPLES: HeroPromptExample[] = [
 
 function PromptChips() {
   return (
-    <>
-      <span className="inline-flex min-h-7 items-center gap-1 rounded-full border border-[#0f2322]/15 bg-white px-2.5 py-1 text-[10px] font-semibold text-[#1b7068] sm:min-h-8 sm:gap-1.5 sm:px-3 sm:text-[11px]">
-        <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[#0f2322]/15 bg-white px-3 py-1 text-[11.5px] font-semibold text-[#1b7068]">
+        <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         Pipeline export
       </span>
-      <span className="inline-flex min-h-7 items-center gap-1 rounded-full border border-[#0f2322]/15 bg-white px-2.5 py-1 text-[10px] font-semibold text-[#1b7068] sm:min-h-8 sm:gap-1.5 sm:px-3 sm:text-[11px]">
-        <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+      <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[#0f2322]/15 bg-white px-3 py-1 text-[11.5px] font-semibold text-[#1b7068]">
+        <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         Onboarding notes
       </span>
-    </>
+    </div>
   );
 }
 
@@ -84,34 +84,43 @@ function HeroPromptFallback({
   showAction?: boolean;
 }) {
   return (
-    <div className="rounded-2xl border border-[#0f2322]/15 bg-[#f4fbfa] p-4 text-left shadow-soft sm:rounded-3xl sm:p-6">
-      <p className="text-xs font-bold text-[#1b7068]">
-        {example.label} · {example.actionTag}
-      </p>
-      <p className="mt-2 min-h-[3.25rem] text-base font-semibold leading-snug text-[#0f2322] sm:mt-3 sm:min-h-0 sm:text-2xl">
-        {promptText || (
-          <span className="font-medium text-[#6b8b87]">
-            Describe what you want GrowthOS to prepare
-          </span>
-        )}
-        {typing && (
-          <span className="ml-0.5 font-normal text-[#14b5a5]" aria-hidden="true">
-            |
-          </span>
-        )}
-      </p>
-      <p className="mt-2 text-[11px] leading-relaxed text-[#2d5753] sm:mt-3 sm:text-xs">
+    <div className="rounded-[24px] border border-[#14b5a5]/35 bg-[#f4fbfa] p-5 text-left shadow-soft sm:rounded-3xl sm:p-7">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-2 rounded-full border border-[#14b5a5]/30 bg-[#e4f7f4] px-3 py-1 text-xs font-bold text-[#1b7068]">
+          <span className="h-2 w-2 rounded-full bg-[#14b5a5]" aria-hidden="true" />
+          {example.label} · {example.actionTag}
+        </span>
+      </div>
+
+      <div className="mt-4 min-h-[4.9rem] sm:min-h-[4.25rem]">
+        <p className="text-[18px] font-semibold leading-[1.35] text-[#0f2322] sm:text-2xl">
+          {promptText || (
+            <span className="font-medium text-[#5c7c78]">
+              Describe what you want GrowthOS to prepare
+            </span>
+          )}
+          {typing && (
+            <span className="ml-0.5 font-normal text-[#14b5a5]" aria-hidden="true">
+              |
+            </span>
+          )}
+        </p>
+      </div>
+
+      <p className="mt-2 min-h-[2.4rem] text-xs leading-relaxed text-[#244744] sm:min-h-[1.5rem] sm:text-sm">
         {example.agentReply}
       </p>
-      <div className="mt-3 flex flex-wrap items-center gap-1.5 sm:mt-4 sm:gap-2">
+
+      <div className="mt-4 flex flex-col gap-3 border-t border-[#0f2322]/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
         <PromptChips />
         {showAction && (
           <button
             type="button"
             onClick={onEdit}
-            className="ml-auto inline-flex min-h-10 items-center justify-center rounded-full bg-[#14b5a5] px-3.5 text-xs font-bold text-[#0b2422] transition hover:bg-[#19cab8] sm:min-h-11 sm:px-4"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full bg-[#14b5a5] px-5 text-xs font-bold text-[#0b2422] transition hover:bg-[#19cab8] sm:w-auto sm:shrink-0"
           >
             Write your own
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         )}
       </div>
@@ -207,7 +216,7 @@ function HeroPromptPlayback({
           }
         }}
         aria-label="Edit the GrowthOS prompt"
-        className="relative h-[180px] w-full cursor-text sm:h-[196px]"
+        className="relative h-[228px] w-full cursor-text md:h-[252px]"
       >
         <span className="sr-only">
           {example.label}: {example.prompt}. Activate to write your own prompt.
@@ -295,7 +304,13 @@ export function Hero() {
       id="top"
       className="relative isolate overflow-hidden bg-[#b4ede7] pb-16 pt-32 text-[#0f2322] sm:pb-24 sm:pt-40"
     >
-      <AnimatedDotPattern color="#1b7068" />
+      <GridWaveDots
+        color="#1b7068"
+        spacing={36}
+        radius={2}
+        opacity={0.45}
+        speed={45}
+      />
 
       <div className="shell relative z-10">
         <div className="mx-auto max-w-3xl text-center">
@@ -314,7 +329,7 @@ export function Hero() {
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="mx-auto mt-7 max-w-3xl sm:mt-10">
+        <form onSubmit={handleSubmit} className="mx-auto mt-8 max-w-[840px] sm:mt-10">
           <div
             onMouseEnter={() => setHoverPaused(true)}
             onMouseLeave={() => setHoverPaused(false)}
@@ -325,25 +340,42 @@ export function Hero() {
             }}
           >
             {editingPrompt ? (
-              <div className="rounded-2xl border border-[#0f2322]/15 bg-[#f4fbfa] p-4 text-left shadow-soft sm:rounded-3xl sm:p-6">
-                <label
-                  htmlFor="hero-growth-prompt"
-                  className="block text-xs font-bold text-[#1b7068]"
-                >
-                  Your prompt
-                </label>
+              <div className="rounded-[24px] border border-[#14b5a5]/45 bg-[#f4fbfa] p-5 text-left shadow-soft sm:rounded-3xl sm:p-7">
+                <div className="flex items-center justify-between gap-3">
+                  <label
+                    htmlFor="hero-growth-prompt"
+                    className="inline-flex items-center gap-2 rounded-full border border-[#14b5a5]/30 bg-[#e4f7f4] px-3 py-1 text-xs font-bold text-[#1b7068]"
+                  >
+                    <span className="h-2 w-2 rounded-full bg-[#14b5a5]" aria-hidden="true" />
+                    Your prompt
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setEditingPrompt(false)}
+                    className="min-h-8 rounded-full px-3 text-xs font-semibold text-[#244744] transition hover:bg-[#e4f7f4] hover:text-[#0f2322]"
+                  >
+                    Back to examples
+                  </button>
+                </div>
                 <textarea
                   id="hero-growth-prompt"
-                  rows={2}
+                  rows={3}
                   autoFocus
                   value={prompt}
                   onChange={(event) => setPrompt(event.target.value)}
                   onFocus={(event) => event.currentTarget.select()}
                   placeholder="Describe the growth outcome you want GrowthOS to prepare…"
-                  className="mt-2 min-h-[72px] w-full resize-none bg-transparent text-base font-semibold leading-snug text-[#0f2322] placeholder:text-[#244744]/50 focus:outline-none sm:min-h-[88px] sm:text-2xl"
+                  className="mt-4 min-h-[84px] w-full resize-none bg-transparent text-[18px] font-semibold leading-[1.35] text-[#0f2322] placeholder:text-[#244744]/50 focus:outline-none sm:min-h-[88px] sm:text-2xl"
                 />
-                <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-[#2d5753]">
-                  <span>GrowthOS will prepare a starting point for your review.</span>
+                <div className="mt-4 flex flex-col gap-3 border-t border-[#0f2322]/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                  <PromptChips />
+                  <button
+                    type="submit"
+                    className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full bg-[#14b5a5] px-5 text-xs font-bold text-[#0b2422] transition hover:bg-[#19cab8] sm:w-auto sm:shrink-0"
+                  >
+                    Continue with prompt
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
                 </div>
               </div>
             ) : (
@@ -360,8 +392,8 @@ export function Hero() {
             )}
 
             {show3D && !editingPrompt && (
-              <p className="mt-2 text-center text-[11px] font-medium text-[#244744]">
-                Click the prompt to write your own.
+              <p className="mt-2.5 text-center text-xs font-medium text-[#244744]">
+                Click the prompt card to write your own.
               </p>
             )}
           </div>

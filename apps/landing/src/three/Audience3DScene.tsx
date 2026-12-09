@@ -17,74 +17,76 @@ export interface AudiencePanelItem {
   darkText: boolean;
 }
 
+function wrapCanvasLines(
+  ctx: CanvasRenderingContext2D,
+  value: string,
+  maxWidth: number,
+): string[] {
+  const words = value.split(' ');
+  const lines: string[] = [];
+  let current = '';
+  for (const w of words) {
+    const candidate = (current + ' ' + w).trim();
+    if (!current || ctx.measureText(candidate).width <= maxWidth) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = w;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
 function createAudienceCardTexture(item: AudiencePanelItem): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 560;
-  canvas.height = 680;
+  canvas.width = 700;
+  canvas.height = 850;
   const ctx = canvas.getContext('2d');
 
   if (ctx) {
-    const fg = item.darkText ? '#0f2322' : '#f4fbfa';
-    const sub = item.darkText ? '#1c4440' : '#dcf6f2';
-    const border = item.darkText ? 'rgba(15,35,34,0.22)' : 'rgba(244,251,250,0.28)';
-    const pillBg = item.darkText ? 'rgba(255,255,255,0.48)' : 'rgba(255,255,255,0.14)';
+    ctx.scale(700 / 560, 850 / 680);
 
-    fillRound(ctx, 2, 2, 556, 676, 38, item.color, border, 4);
+    const fg = item.darkText ? '#0f2322' : '#f4fbfa';
+    const sub = item.darkText ? '#163d3a' : '#dcf6f2';
+    const border = item.darkText ? 'rgba(15,35,34,0.22)' : 'rgba(244,251,250,0.28)';
+    const pillBg = item.darkText ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.14)';
+
+    fillRound(ctx, 2, 2, 556, 676, 38, item.color, border, 3.5);
 
     // Top tag pill
-    fillRound(ctx, 40, 40, 178, 40, 20, pillBg, border, 1.5);
-    drawText(ctx, `0${item.index + 1} · ${item.label.toUpperCase()}`, 58, 66, {
+    fillRound(ctx, 40, 38, 192, 40, 20, pillBg, border, 1.5);
+    drawText(ctx, `0${item.index + 1} · ${item.label.toUpperCase()}`, 58, 64, {
       size: 15,
       weight: 700,
       color: fg,
     });
 
     // Main title
-    drawText(ctx, item.label, 40, 146, {
+    drawText(ctx, item.label, 40, 142, {
       size: 42,
       weight: 700,
       color: fg,
     });
 
-    // Headline wrapped cleanly across up to 3 lines
-    const words = item.headline.split(' ');
-    const lines: string[] = [];
-    let current = '';
-    for (const w of words) {
-      if ((current + ' ' + w).trim().length <= 28) {
-        current = (current + ' ' + w).trim();
-      } else {
-        lines.push(current);
-        current = w;
-      }
-    }
-    if (current) lines.push(current);
-
-    lines.slice(0, 3).forEach((line, i) => {
-      drawText(ctx, line, 40, 204 + i * 32, {
+    // Headline wrapped cleanly using measureText
+    ctx.font = '600 22px Inter, "Segoe UI", system-ui, -apple-system, sans-serif';
+    const headlineLines = wrapCanvasLines(ctx, item.headline, 476).slice(0, 2);
+    headlineLines.forEach((line, i) => {
+      drawText(ctx, line, 40, 194 + i * 31, {
         size: 22,
         weight: 600,
         color: sub,
       });
     });
 
-    // Clean summary
-    const sumWords = item.summary.split(' ');
-    const sumLines: string[] = [];
-    let sCur = '';
-    for (const w of sumWords) {
-      if ((sCur + ' ' + w).trim().length <= 42) {
-        sCur = (sCur + ' ' + w).trim();
-      } else {
-        sumLines.push(sCur);
-        sCur = w;
-      }
-    }
-    if (sCur) sumLines.push(sCur);
-
-    sumLines.slice(0, 3).forEach((line, i) => {
-      drawText(ctx, line, 40, 326 + i * 26, {
-        size: 17,
+    // Clean summary wrapped with measureText (up to 4 lines, zero truncation)
+    ctx.font = '500 17.5px Inter, "Segoe UI", system-ui, -apple-system, sans-serif';
+    const sumLines = wrapCanvasLines(ctx, item.summary, 476).slice(0, 4);
+    const sumStartY = headlineLines.length > 1 ? 276 : 248;
+    sumLines.forEach((line, i) => {
+      drawText(ctx, line, 40, sumStartY + i * 26, {
+        size: 17.5,
         weight: 500,
         color: sub,
       });
@@ -92,15 +94,18 @@ function createAudienceCardTexture(item: AudiencePanelItem): THREE.CanvasTexture
 
     // 3 crisp feature rows
     item.points.forEach((pt, idx) => {
-      const y = 446 + idx * 62;
-      fillRound(ctx, 40, y, 480, 48, 14, pillBg, border, 1.5);
-      drawText(ctx, `•  ${pt}`, 60, y + 30, { size: 17, weight: 600, color: fg });
+      const y = 446 + idx * 64;
+      fillRound(ctx, 40, y, 480, 50, 15, pillBg, border, 1.5);
+      drawText(ctx, `•  ${pt}`, 60, y + 31, { size: 17.5, weight: 600, color: fg });
     });
   }
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
   return texture;
 }
 
@@ -111,7 +116,7 @@ function AudienceCardMesh({
   onSelect,
 }: {
   item: AudiencePanelItem;
-  offsetIndex: number; // -1, 0, +1 relative to centered card
+  offsetIndex: number;
   dragOffsetRef: MutableRefObject<number>;
   onSelect: (index: number) => void;
 }) {
@@ -130,26 +135,28 @@ function AudienceCardMesh({
     if (!group) return;
     const posOffset = offsetIndex + dragOffsetRef.current;
 
-    // Centered card stays completely straight & front-facing; side cards tuck gently behind
-    const targetX = posOffset * 1.95;
-    const targetZ = 0.65 - Math.abs(posOffset) * 0.95;
-    const targetY = -Math.abs(posOffset) * 0.08;
-    const targetRotZ = -posOffset * 0.045;
-    const targetScale = 1 - Math.min(0.16, Math.abs(posOffset) * 0.11);
+    // Centered card stays front-facing; side cards arc smoothly behind
+    const targetX = posOffset * 2.25;
+    const targetZ = 0.72 - Math.abs(posOffset) * 0.92;
+    const targetY = -Math.abs(posOffset) * 0.09;
+    const targetRotZ = -posOffset * 0.055;
+    const targetRotY = -posOffset * 0.035;
+    const targetScale = 1 - Math.min(0.15, Math.abs(posOffset) * 0.1);
 
     if (!initialized.current) {
       group.position.set(targetX, targetY, targetZ);
-      group.rotation.set(0, 0, targetRotZ);
+      group.rotation.set(0, targetRotY, targetRotZ);
       group.scale.setScalar(targetScale);
       initialized.current = true;
       return;
     }
 
-    const damp = 1 - Math.exp(-delta * 7);
+    const damp = 1 - Math.exp(-delta * 8);
     group.position.x = THREE.MathUtils.lerp(group.position.x, targetX, damp);
     group.position.y = THREE.MathUtils.lerp(group.position.y, targetY, damp);
     group.position.z = THREE.MathUtils.lerp(group.position.z, targetZ, damp);
     group.rotation.z = THREE.MathUtils.lerp(group.rotation.z, targetRotZ, damp);
+    group.rotation.y = THREE.MathUtils.lerp(group.rotation.y, targetRotY, damp);
     group.scale.setScalar(THREE.MathUtils.lerp(group.scale.x, targetScale, damp));
   });
 
@@ -158,7 +165,9 @@ function AudienceCardMesh({
       ref={groupRef}
       onClick={(e) => {
         e.stopPropagation();
-        onSelect(item.index);
+        if (Math.abs(dragOffsetRef.current) < 0.05) {
+          onSelect(item.index);
+        }
       }}
       onPointerOver={() => {
         document.body.style.cursor = 'pointer';
@@ -167,15 +176,8 @@ function AudienceCardMesh({
         document.body.style.cursor = 'auto';
       }}
     >
-      {/* Subtle drop shadow plane */}
-      <mesh position={[0.04, -0.05, -0.05]}>
-        <planeGeometry args={[2.56, 3.1]} />
-        <meshBasicMaterial color="#0f2322" transparent opacity={0.08} depthWrite={false} />
-      </mesh>
-
-      {/* Straight front-facing card */}
       <mesh position={[0, 0, 0]}>
-        <planeGeometry args={[2.5, 3.04]} />
+        <planeGeometry args={[2.64, 3.2]} />
         <meshBasicMaterial map={texture} toneMapped={false} transparent />
       </mesh>
     </group>
@@ -194,7 +196,10 @@ function AudienceStage({
   onSelect: (index: number) => void;
 }) {
   const viewport = useThree((s) => s.viewport);
-  const scale = Math.min(1.06, Math.max(0.66, (viewport.width - 0.3) / 7.2));
+  const scale = Math.min(
+    1.04,
+    Math.max(0.64, Math.min((viewport.width - 0.3) / 7.5, (viewport.height - 0.35) / 3.55)),
+  );
 
   return (
     <group scale={scale}>
@@ -216,11 +221,6 @@ function AudienceStage({
   );
 }
 
-/**
- * Paints a short burst of frames when the centred panel changes or a drag ends.
- * While the deck is idle it stays on demand, so four large canvases do not
- * compete with page scrolling.
- */
 function AudienceAnimationDriver({
   active,
   activeIndex,
@@ -238,7 +238,7 @@ function AudienceAnimationDriver({
     const start = performance.now();
     const tick = () => {
       invalidate();
-      if (performance.now() - start < 850) frame = requestAnimationFrame(tick);
+      if (performance.now() - start < 1100) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
@@ -267,13 +267,12 @@ export default function Audience3DScene({
   return (
     <Canvas
       frameloop={active ? (dragging ? 'always' : 'demand') : 'never'}
-      dpr={tier === 'low' ? 1 : [1, 1.75]}
-      camera={{ position: [0, 0, 8.6], fov: 26 }}
-      gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
-      style={{ background: '#b4ede7' }}
+      dpr={tier === 'low' ? 1 : [1, 2]}
+      camera={{ position: [0, 0, 9.0], fov: 26 }}
+      gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+      style={{ background: 'transparent' }}
       aria-hidden="true"
     >
-      <color attach="background" args={['#b4ede7']} />
       <ambientLight intensity={1.2} />
       <AudienceAnimationDriver active={active} activeIndex={activeIndex} dragging={dragging} />
       <AudienceStage

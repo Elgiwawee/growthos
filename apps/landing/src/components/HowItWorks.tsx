@@ -88,7 +88,7 @@ export function HowItWorks() {
             <article
               key={step.number}
               style={{ backgroundColor: step.bgColor }}
-              className={`grid items-stretch gap-6 overflow-hidden rounded-3xl border p-6 shadow-card sm:p-8 lg:grid-cols-[0.38fr_0.62fr] lg:gap-8 lg:p-10 ${
+              className={`grid items-stretch gap-5 overflow-hidden rounded-3xl border p-4 shadow-card sm:gap-6 sm:p-8 lg:grid-cols-[0.38fr_0.62fr] lg:gap-8 lg:p-10 ${
                 step.darkText
                   ? 'border-[#0f2322]/15 text-[#0f2322]'
                   : 'border-white/20 text-[#f4fbfa]'
